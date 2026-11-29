@@ -186,6 +186,13 @@
       # a tool that arrives from the distribution fails rather than passing quietly.
       guestToolNames = map (p: p.name) guestHome.config.home.packages;
       hasGuestTool = name: builtins.any (n: nixpkgs.lib.hasPrefix "${name}-" n) guestToolNames;
+      miniHomebrewStateOwner =
+        let
+          cfg = mini.config;
+          setup = cfg.system.activationScripts.setup-homebrew.text;
+        in
+        nixpkgs.lib.hasInfix ("/usr/sbin/chown -R " + nixpkgs.lib.escapeShellArg cfg.homebrew.user) setup
+        && nixpkgs.lib.hasInfix (nixpkgs.lib.escapeShellArg (cfg.homebrew.prefix + "/var/homebrew")) setup;
       modelWiringCorrect =
         (guestProvider.api or null) == "openai-completions"
         && (guestProvider.baseUrl or null) == "http://host.lima.internal:3130/model"
@@ -332,6 +339,18 @@
                 echo "  mini:    ${builtins.toJSON (targetsOf "mini")}" >&2
                 echo "  the 'user' target must add the crew account and its token file," >&2
                 echo "  and the 'vm' target must leave the guest's home config evaluating." >&2
+                exit 1
+              ''
+          );
+
+          homebrew-state-owner = systemPkgs.runCommand "agentic-dev-env-homebrew-state-owner" { } (
+            if miniHomebrewStateOwner then
+              ''
+                mkdir -p $out
+              ''
+            else
+              ''
+                echo "mini Homebrew activation must restore var/homebrew ownership before bundle runs." >&2
                 exit 1
               ''
           );

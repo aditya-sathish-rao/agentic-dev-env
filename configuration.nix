@@ -1,4 +1,6 @@
 {
+  config,
+  lib,
   pkgs,
   identity,
   automic-vault-tap,
@@ -64,6 +66,14 @@ in
       "automic-vault/isotopes" = automic-vault-tap-src;
     };
   };
+
+  # Prefix setup fixes the top-level Homebrew directories, but stale nested locks
+  # under var/homebrew can still belong to an earlier user. Bundle runs as
+  # homebrew.user, so restore ownership before it tries to update or install.
+  system.activationScripts.setup-homebrew.text = lib.mkAfter ''
+    /usr/sbin/chown -R ${lib.escapeShellArg config.homebrew.user} \
+      ${lib.escapeShellArg (config.homebrew.prefix + "/var/homebrew")}
+  '';
 
   homebrew = {
     enable = true;

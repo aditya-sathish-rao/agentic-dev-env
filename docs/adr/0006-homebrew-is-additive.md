@@ -41,5 +41,7 @@ rebuild touches it.
 - The Automic Vault tap keeps `nix-homebrew.mutableTaps = true`, now for `autoUpdate` and
   manual `brew` writes rather than for un-tapping; see
   [ADR-0001](0001-homebrew-taps-stay-mutable.md).
+- Before `brew bundle`, activation restores `${homebrew.prefix}/var/homebrew` ownership
+  to the configured Homebrew user. This repairs nested locks left by an earlier owner.
 - The Homebrew writable-prefix finding stays accepted; see
   [ADR-0003](0003-accepted-homebrew-writable-risk.md).

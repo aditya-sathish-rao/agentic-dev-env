@@ -8,7 +8,12 @@
 # The account is deliberately not an administrator. It cannot install software, so
 # Xcode and its licence are the operator's job (see docs/host-split-plan.md), and it
 # cannot change the machine's security settings.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  identity,
+  ...
+}:
 let
   runsUser = builtins.elem "user" config.crew.targets;
 in
@@ -19,6 +24,11 @@ in
   users.groups.crew = lib.mkIf runsUser {
     gid = 1001;
     description = "The crew account and the files it may read";
+    # The operator is a member so the crew-sandbox proxy, which runs as the
+    # operator's launchd user agent, can read /etc/crew-sandbox/model-token.
+    # Without this the directory is root:crew 0750 and the proxy cannot traverse
+    # it, so the gateway refuses to start.
+    members = [ identity.username ];
   };
 
   users.users.crew = lib.mkIf runsUser {

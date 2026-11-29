@@ -73,7 +73,7 @@
   plain = {
     herdr = {
       version = "0.9.5";
-      owner = "kunchenguid";
+      owner = "herdrdev";
       hash = {
         "aarch64-darwin" = "sha256-+3fCIyoFqANUITgsiUOS9BdOTjihjkivPdApAVfDp+I=";
         "x86_64-darwin" = "sha256-X7CpCOx/Z0Xj4kVziwa/rVbEY5HDkas8CVX76tAfE2k=";

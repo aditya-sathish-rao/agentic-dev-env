@@ -168,12 +168,16 @@ non-vault backend — is not built.
 
 `mini.nix` imports `kunchenguid/headless` (pinned to a commit in `flake.nix`) and
 sets `headless.autoLogin = true`, `headless.keyOnlySsh = true` with the operator's
-key, and `headless.tailscale.enable = false` because `tailscale.nix` already declares
-the daemon. The module also turns off sleep, starts the machine after a power cut,
+key, and `headless.tailscale.enable = true` so the module and `tailscale.nix` agree
+on one daemon. The module also turns off sleep, starts the machine after a power cut,
 and disables the `/Applications/Nix Apps` activation step that cannot run over SSH.
 
 `tailscale.nix` sets `services.tailscale.enable` with `mkDefault`, because the
-headless module also sets it and a plain `true` would conflict.
+headless module also sets it and a plain `true` would conflict. The headless option
+must therefore be `true` as well: the module assigns
+`services.tailscale.enable = cfg.tailscale.enable` as a plain value, so a `false`
+there wins over the `mkDefault` and removes the `tailscaled` daemon. The mini is
+reached only over Tailscale, so that would lock the operator out.
 
 ### Manual steps for the mini
 
@@ -190,8 +194,11 @@ admin password:
    the command-line tools, if the `user` target is to build for Apple platforms.
    Builds are unsigned; signing stays on the laptop.
 5. **Create the model token** the `crew` account presents:
-   `sudo sh -c 'umask 077; openssl rand -hex 32 > /etc/crew-sandbox/model-token'`.
-   Activation creates the directory and warns when the file is missing.
+   `sudo sh -c 'openssl rand -hex 32 > /etc/crew-sandbox/model-token.tmp && install -m 0640 -o root -g crew /etc/crew-sandbox/model-token.tmp /etc/crew-sandbox/model-token && rm -f /etc/crew-sandbox/model-token.tmp'`.
+   The mode matters: `crew-home.nix` sets `apiKey = "!cat /etc/crew-sandbox/model-token"`,
+   and pi runs as `crew`, so a `umask 077` file (`root:wheel 0600`) is unreadable and
+   the model gateway refuses the account. Activation creates the directory and warns
+   when the file is missing.
 6. **Clone firstmate as `crew`** (`sudo -u crew ./rebuild.sh --mini`), so the
    account's clone exists before its home config links into it.
 7. **Check the boundary**: `ls -ld ~` on the operator's home. It is `0750`

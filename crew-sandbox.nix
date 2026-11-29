@@ -77,7 +77,7 @@ in
     install -d -m 0750 -o root -g crew ${userTokenDirectory}
     if [ ! -e ${userTokenFile} ]; then
       echo "crew: ${userTokenFile} is missing; the model gateway will refuse the crew account" >&2
-      echo "crew: create it with: sudo sh -c 'umask 077; openssl rand -hex 32 > ${userTokenFile}'" >&2
+      echo "crew: create it with: sudo sh -c 'openssl rand -hex 32 > ${userTokenFile}.tmp && install -m 0640 -o root -g crew ${userTokenFile}.tmp ${userTokenFile} && rm -f ${userTokenFile}.tmp'" >&2
     fi
   '';
 }

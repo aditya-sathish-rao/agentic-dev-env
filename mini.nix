@@ -56,8 +56,12 @@
     # FileVault off; the module warns at activation when it is on.
     autoLogin = true;
 
-    # Tailscale is already declared in tailscale.nix as a system daemon, so the
-    # module must not install a second copy.
-    tailscale.enable = false;
+    # Run the open-source daemon, which is the same one tailscale.nix declares.
+    # This must be `true`, not `false`: the module assigns
+    # `services.tailscale.enable = cfg.tailscale.enable` as a plain value, so a
+    # `false` here beats tailscale.nix's `mkDefault true` and removes the
+    # `tailscaled` daemon. The mini is reached only over Tailscale, so that would
+    # lock the operator out of the machine.
+    tailscale.enable = true;
   };
 }

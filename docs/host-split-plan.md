@@ -199,8 +199,12 @@ admin password:
    and pi runs as `crew`, so a `umask 077` file (`root:wheel 0600`) is unreadable and
    the model gateway refuses the account. Activation creates the directory and warns
    when the file is missing.
-6. **Clone firstmate as `crew`** (`sudo -u crew ./rebuild.sh --mini`), so the
-   account's clone exists before its home config links into it.
+6. **Run the rebuild as the operator, not as `crew`**: `./rebuild.sh --mini`. The
+   `crew` account's home is wired by `crew-user.nix` through
+   `home-manager.users.crew.imports`, so it does not depend on who runs the rebuild.
+   Running it as `crew` would be wrong: `identity.nix` reads `AGENTIC_DEV_ENV_USER`,
+   so `system.primaryUser` and `home-manager.users` would both become `crew` and the
+   operator's own home configuration would be dropped.
 7. **Check the boundary**: `ls -ld ~` on the operator's home. It is `0750`
    owner:staff, so `crew` — which lands in `staff` — can traverse it and read
    `~/projects`. The boundary is secrets, not source. A per-user `pf` rule to force

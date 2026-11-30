@@ -540,8 +540,8 @@ configuration.nix     system: macOS defaults, fonts, homebrew taps/brews/casks
 tailscale.nix         system: the Tailscale daemon
 crew-targets.nix      the crew.targets option: where the crew stack runs on a machine
 crew-sandbox.nix      the proxy and broker services, gated on crew.targets
-crew-user.nix         the `user` target: the dedicated macOS account
-crew-home.nix         the `user` target: that account's trimmed home configuration
+crew-user.nix         optional `user` target: a dedicated macOS account (not used by either host)
+crew-home.nix         the optional dedicated account's trimmed home configuration
 nix/guest-fleet.nix   the `vm` target: the guest's firstmate clone, herdr and alias
 home.nix              user: packages, zsh, starship, link table, rendered VS Code settings
 home/                 the config files (wezterm, nvim, herdr, vscode, .pi, .agents/skills, AGENTS.md)

@@ -19,9 +19,8 @@
     pi.url = "github:earendil-works/pi/stable";
 
     crew-sandbox = {
-      # Pinned to a commit rather than v0.1.0: the tag predates `attach` and
-      # `--model-token-file`, and the `user` target needs the flag while the `vm`
-      # target needs attach. Move this to a tag once one carries both.
+      # Pinned to a commit rather than v0.1.0: the tag predates `attach`, which the
+      # `vm` target needs. Move this to a tag once one carries it.
       url = "github:aditya-sathish-rao/crew-sandbox/4137d8755db6e7d8fe2805d00c3af5548d4f16b4";
       inputs = {
         nixpkgs.follows = "nixpkgs";
@@ -175,9 +174,6 @@
       guestProvider = guestModels.providers.${personal.model.provider} or { };
       proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
       brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
-      # Both hosts run the crew in the operator's account. The mini also runs the
-      # guest, whose token is created inside the VM rather than read from a host file.
-      miniProxyArgs = mini.config.services.crew-sandbox._proxyArgs;
       hasFlag =
         args: flag: value:
         nixpkgs.lib.hasInfix "--${flag} ${value}" (nixpkgs.lib.concatStringsSep " " args);
@@ -202,9 +198,6 @@
         && hasFlag proxyArgs "model-upstream" personal.model.upstream
         && hasFlag proxyArgs "model-key-env" personal.model.keySecret
         && hasFlag brokerArgs "app-id" personal.githubApp.id
-        # Neither host has a `user` target, so neither needs its token file.
-        && !(hasFlag miniProxyArgs "model-token-file" "/etc/crew-sandbox/model-token")
-        && !(hasFlag proxyArgs "model-token-file" "/etc/crew-sandbox/model-token")
         # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
         && hasGuestTool "pi"
         && hasGuestTool "git"
@@ -214,11 +207,9 @@
       # that names a target whose modules no longer evaluate should fail here rather
       # than on the machine it names.
       #
-      # The placement itself is asserted, not derived: the account and the token file
-      # both follow `crew.targets`, so comparing them to it would prove nothing. What
-      # is worth pinning is which machine runs what, because that is the decision
-      # docs/host-split-plan.md records and a host file silently losing a target is
-      # exactly the drift this catches.
+      # The placement is pinned rather than derived from the modules, because it is
+      # the decision docs/host-split-plan.md records; a host file silently losing a
+      # target is exactly the drift this catches.
       hosts = {
         inherit primary mini;
       };
@@ -236,40 +227,13 @@
       allTargets = nixpkgs.lib.unique (nixpkgs.lib.concatMap targetsOf (builtins.attrNames hosts));
       knownTargets = [
         "host"
-        "user"
         "vm"
       ];
-      # The pieces each target must bring with it, checked against the target rather
-      # than against each other.
-      hasCrewUser =
-        host:
-        let
-          cfg = hosts.${host}.config;
-        in
-        cfg.users.users ? crew && builtins.elem "crew" cfg.users.knownUsers;
-      hasCrewGroup =
-        host:
-        let
-          cfg = hosts.${host}.config;
-        in
-        cfg.users.groups ? crew && builtins.elem "crew" cfg.users.knownGroups;
-      hasTokenFile =
-        host:
-        hasFlag hosts.${host}.config.services.crew-sandbox._proxyArgs "model-token-file"
-          "/etc/crew-sandbox/model-token";
       targetsCorrect =
         # Every named target is one the option knows about.
         builtins.all (t: builtins.elem t knownTargets) allTargets
         # Each host runs exactly the placement the plan records.
         && builtins.all (host: targetsOf host == expectedTargets.${host}) (builtins.attrNames hosts)
-        # The account, its group and its token file follow the `user` target.
-        && builtins.all (
-          host:
-          let
-            runsUser = builtins.elem "user" (targetsOf host);
-          in
-          hasCrewUser host == runsUser && hasCrewGroup host == runsUser && hasTokenFile host == runsUser
-        ) (builtins.attrNames hosts)
         # The guest's home config is what the `vm` target runs, so it must evaluate
         # whenever any host claims that target.
         && (
@@ -334,9 +298,9 @@
               ''
           );
 
-          # The targets are a placement decision, so a target that is on must have
-          # brought its pieces and a target that is off must not have. This is the
-          # check that catches a module gated on the wrong target.
+          # The targets are a placement decision, so a host file that loses one
+          # fails here. This is the check that catches a module gated on the wrong
+          # target.
           crew-targets = systemPkgs.runCommand "agentic-dev-env-crew-targets" { } (
             if targetsCorrect then
               ''
@@ -347,8 +311,7 @@
                 echo "crew.targets does not match the modules each host imports:" >&2
                 echo "  primary: ${builtins.toJSON (targetsOf "primary")}" >&2
                 echo "  mini:    ${builtins.toJSON (targetsOf "mini")}" >&2
-                echo "  the 'user' target must add the crew account and its token file," >&2
-                echo "  and the 'vm' target must leave the guest's home config evaluating." >&2
+                echo "  the 'vm' target must leave the guest's home config evaluating." >&2
                 exit 1
               ''
           );

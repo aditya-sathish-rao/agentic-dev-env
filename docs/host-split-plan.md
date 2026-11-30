@@ -83,6 +83,11 @@ options.crew.targets = lib.mkOption {
 The mini runs `user` and `vm` and not `host`: nobody sits at it, so the operator's
 account is not where the crew runs. The primary runs `host` only.
 
+The `crew` account and group are created by nix-darwin only when listed in
+`users.knownUsers` and `users.knownGroups`. `crew-user.nix` adds both only when the
+`user` target is enabled, so the account and group exist before Home Manager activates
+the crew's home.
+
 Both mini targets reach the same host gateway, and each client has its own token, so
 the proxy accepts both. The guest's token is created inside the VM; the `crew`
 account's comes from `/etc/crew-sandbox/model-token`, which activation creates as a

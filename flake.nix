@@ -175,9 +175,8 @@
       guestProvider = guestModels.providers.${personal.model.provider} or { };
       proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
       brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
-      # The mini runs the crew as a dedicated account as well as in the guest, so its
-      # gateway serves two clients and needs the operator's token file. The primary
-      # runs the crew in the operator's own account and has no second client.
+      # Both hosts run the crew in the operator's account. The mini also runs the
+      # guest, whose token is created inside the VM rather than read from a host file.
       miniProxyArgs = mini.config.services.crew-sandbox._proxyArgs;
       hasFlag =
         args: flag: value:
@@ -203,8 +202,8 @@
         && hasFlag proxyArgs "model-upstream" personal.model.upstream
         && hasFlag proxyArgs "model-key-env" personal.model.keySecret
         && hasFlag brokerArgs "app-id" personal.githubApp.id
-        # The `user` target's token file, on the host that has that target.
-        && hasFlag miniProxyArgs "model-token-file" "/etc/crew-sandbox/model-token"
+        # Neither host has a `user` target, so neither needs its token file.
+        && !(hasFlag miniProxyArgs "model-token-file" "/etc/crew-sandbox/model-token")
         && !(hasFlag proxyArgs "model-token-file" "/etc/crew-sandbox/model-token")
         # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
         && hasGuestTool "pi"
@@ -227,10 +226,10 @@
       expectedTargets = {
         # The laptop: the crew runs in the operator's own account.
         primary = [ "host" ];
-        # The mini: nobody sits at it, so the crew runs as a dedicated account and in
-        # the Lima guest, and not in the operator's account.
+        # The mini: the host crew uses the operator's account; the guest supplies
+        # the isolation boundary.
         mini = [
-          "user"
+          "host"
           "vm"
         ];
       };

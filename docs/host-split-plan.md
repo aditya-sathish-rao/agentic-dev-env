@@ -71,7 +71,7 @@ options.crew.targets = lib.mkOption {
 };
 
 # primary.nix:  crew.targets = [ "host" ];
-# mini.nix:     crew.targets = [ "user" "vm" ];
+# mini.nix:     crew.targets = [ "host" "vm" ];
 ```
 
 | Target | Where the stack lives      | Boundary                                     | Apple builds  | Model key                                |
@@ -80,18 +80,16 @@ options.crew.targets = lib.mkOption {
 | `user` | a dedicated `crew` account | macOS user permissions — secrets, not source | yes, unsigned | the host gateway, from a token file      |
 | `vm`   | the Lima guest, as `agent` | the guest kernel, nftables and the proxy     | no            | the host gateway, from the guest's token |
 
-The mini runs `user` and `vm` and not `host`: nobody sits at it, so the operator's
-account is not where the crew runs. The primary runs `host` only.
+Both machines run `host`; the mini also runs `vm`. The mini's host crew uses the
+operator's account, so there is no second macOS account. The primary runs `host` only.
 
-The `crew` account and group are created by nix-darwin only when listed in
-`users.knownUsers` and `users.knownGroups`. `crew-user.nix` adds both only when the
-`user` target is enabled, so the account and group exist before Home Manager activates
-the crew's home.
+The optional `user` target remains available for a machine that needs a separate
+worker account. `crew-user.nix` creates its `crew` account and group only when that
+target is enabled; neither current host enables it.
 
-Both mini targets reach the same host gateway, and each client has its own token, so
-the proxy accepts both. The guest's token is created inside the VM; the `crew`
-account's comes from `/etc/crew-sandbox/model-token`, which activation creates as a
-`0750` directory owned by `root:crew` and never writes the secret itself.
+The mini's host crew gets its model key through `av inject`. The guest reaches the
+host gateway with the token created inside the VM. No host-side
+`/etc/crew-sandbox/model-token` is needed without the `user` target.
 
 `checks.aarch64-darwin.crew-targets` pins the placement and proves the guest's home
 configuration still evaluates, so a host file that silently loses a target fails in
@@ -196,26 +194,19 @@ admin password:
 3. **Install the operator's public key** in `~/.ssh/authorized_keys` for the admin
    account, or rely on `headless.sshKeys` (already set) and confirm sshd restarted.
 4. **Accept the Xcode licence once** (`sudo xcodebuild -license accept`) and install
-   the command-line tools, if the `user` target is to build for Apple platforms.
-   Builds are unsigned; signing stays on the laptop.
-5. **Create the model token** the `crew` account presents:
-   `sudo sh -c 'openssl rand -hex 32 > /etc/crew-sandbox/model-token.tmp && install -m 0640 -o root -g crew /etc/crew-sandbox/model-token.tmp /etc/crew-sandbox/model-token && rm -f /etc/crew-sandbox/model-token.tmp'`.
-   The mode matters: `crew-home.nix` sets `apiKey = "!cat /etc/crew-sandbox/model-token"`,
-   and pi runs as `crew`, so a `umask 077` file (`root:wheel 0600`) is unreadable and
-   the model gateway refuses the account. Activation creates the directory and warns
-   when the file is missing.
-6. **Run the rebuild as the operator, not as `crew`**: `./rebuild.sh --mini`. The
-   `crew` account's home is wired by `crew-user.nix` through
-   `home-manager.users.crew.imports`, so it does not depend on who runs the rebuild.
-   Running it as `crew` would be wrong: `identity.nix` reads `AGENTIC_DEV_ENV_USER`,
-   so `system.primaryUser` and `home-manager.users` would both become `crew` and the
-   operator's own home configuration would be dropped.
-7. **Check the boundary**: `ls -ld ~` on the operator's home. It is `0750`
-   owner:staff, so `crew` — which lands in `staff` — can traverse it and read
-   `~/projects`. The boundary is secrets, not source. A per-user `pf` rule to force
-   the account's egress through the proxy is worth trying but is untested.
-8. **A GUI session is needed** for the `crew` account to run UI and simulator tests.
-   Over SSH there is none.
+   the command-line tools if the host crew will build for Apple platforms. Builds
+   are unsigned; signing stays on the laptop.
+5. **Run the rebuild as the operator**: `./rebuild.sh --mini`. `identity.nix` reads
+   `AGENTIC_DEV_ENV_USER`, so running it as the intended account sets
+   `system.primaryUser`, automatic sign-in, Homebrew ownership and the Home Manager
+   user consistently. No `crew` login or `/etc/crew-sandbox/model-token` is needed.
+6. **Complete the vault steps as the operator.** The host crew uses `av inject`, so
+   save the model key, allow its launcher and harden `gh` as in the main setup guide.
+7. **Remember the changed boundary.** Host crewmates run as the operator and can
+   access that account's files and credentials. The Lima guest remains the isolation
+   boundary; its internal `agent` account is separate from macOS users.
+8. **A GUI session is needed** for host UI and simulator tests. Automatic sign-in
+   supplies it after reboot; an SSH session alone does not.
 
 ## Verification
 
@@ -241,7 +232,8 @@ $ ./.githooks/check --all
 ## Open questions
 
 - **Identity is shared.** `identity.nix` reads one username and home directory from
-  the environment. If the mini's account differs, identity has to become per-host.
+  the environment. Both hosts use the operator's account; evaluating them for
+  different accounts in one invocation would require per-host identity.
 - **`builtins.currentSystem` sets `nixpkgs.hostPlatform`.** Fine while both machines
   are Apple Silicon. An Intel host would need an explicit platform per file.
 - **`AGENTIC_DEV_ENV_HOST` changed meaning.** It now names a configuration

@@ -1,9 +1,8 @@
 # The headless Mac mini that runs the crew.
 #
 # It imports the same base as primary.nix, so the two machines stay identical
-# until something actually differs. What differs is where the crew runs and that
-# nobody sits at this machine: the crew runs as a dedicated account and in the Lima
-# guest, and not in the operator's own account.
+# until something actually differs. What differs is that nobody sits at this
+# machine: the crew runs in the operator's account and in the Lima guest.
 #
 # The headless layer is `kunchenguid/headless`, pinned in flake.nix. It is a module
 # rather than a one-off script so a rebuild reproduces the machine: never sleep,
@@ -25,22 +24,19 @@
     ./tailscale.nix
     ./crew-targets.nix
     ./crew-sandbox.nix
-    ./crew-user.nix
     ./home-manager.nix
     headless.darwinModules.default
   ];
 
-  # No `host`: the operator's account on this machine is not where the crew runs.
-  # `user` is the dedicated account, `vm` the Lima guest. Both reach the same host
-  # gateway, which accepts a token per client.
+  # The host crew runs as the operator; the Lima guest supplies the isolation
+  # boundary. There is no separate macOS worker account on this machine.
   crew.targets = [
-    "user"
+    "host"
     "vm"
   ];
 
   headless = {
-    # The admin account the machine signs in to. It is the operator's account, not
-    # `crew`: the crew account is a worker and must not be an administrator.
+    # The operator's account is also where the host crew runs.
     user = identity.username;
 
     # Key-only sshd. The key is the operator's own, so the machine is reachable from

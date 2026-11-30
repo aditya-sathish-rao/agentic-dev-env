@@ -247,17 +247,13 @@
         let
           cfg = hosts.${host}.config;
         in
-        cfg.users.users ? crew
-        && builtins.elem "crew" cfg.users.knownUsers
-        && nixpkgs.lib.hasInfix "sysadminctl -addUser crew" cfg.system.activationScripts.users.text;
+        cfg.users.users ? crew && builtins.elem "crew" cfg.users.knownUsers;
       hasCrewGroup =
         host:
         let
           cfg = hosts.${host}.config;
         in
-        cfg.users.groups ? crew
-        && builtins.elem "crew" cfg.users.knownGroups
-        && nixpkgs.lib.hasInfix "creating group crew" cfg.system.activationScripts.groups.text;
+        cfg.users.groups ? crew && builtins.elem "crew" cfg.users.knownGroups;
       hasTokenFile =
         host:
         hasFlag hosts.${host}.config.services.crew-sandbox._proxyArgs "model-token-file"

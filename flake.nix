@@ -242,7 +242,18 @@
       ];
       # The pieces each target must bring with it, checked against the target rather
       # than against each other.
-      hasCrewUser = host: hosts.${host}.config.users.users ? crew;
+      hasCrewUser =
+        host:
+        let
+          cfg = hosts.${host}.config;
+        in
+        cfg.users.users ? crew && builtins.elem "crew" cfg.users.knownUsers;
+      hasCrewGroup =
+        host:
+        let
+          cfg = hosts.${host}.config;
+        in
+        cfg.users.groups ? crew && builtins.elem "crew" cfg.users.knownGroups;
       hasTokenFile =
         host:
         hasFlag hosts.${host}.config.services.crew-sandbox._proxyArgs "model-token-file"
@@ -252,13 +263,13 @@
         builtins.all (t: builtins.elem t knownTargets) allTargets
         # Each host runs exactly the placement the plan records.
         && builtins.all (host: targetsOf host == expectedTargets.${host}) (builtins.attrNames hosts)
-        # The account and its token file follow the `user` target.
+        # The account, its group and its token file follow the `user` target.
         && builtins.all (
           host:
           let
             runsUser = builtins.elem "user" (targetsOf host);
           in
-          hasCrewUser host == runsUser && hasTokenFile host == runsUser
+          hasCrewUser host == runsUser && hasCrewGroup host == runsUser && hasTokenFile host == runsUser
         ) (builtins.attrNames hosts)
         # The guest's home config is what the `vm` target runs, so it must evaluate
         # whenever any host claims that target.

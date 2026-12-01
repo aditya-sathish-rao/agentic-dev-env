@@ -7,8 +7,8 @@
 ## Context
 
 The mini runs everything as the operator's single macOS account. The `user` target and the
-dedicated `crew` account it declared are retired, so the host crew starts as that account and
-shares its login session, vault, `gh` identity and files. That is not an accident of the
+dedicated `crew` account it declared are retired, so the host crew starts as the operator's
+account and shares its login session, vault, `gh` identity and files. That is not an accident of the
 migration and it is not an isolation the VM supplies: the Lima guest bounds the work placed
 inside it, and nothing bounds a crewmate running on the host lane.
 

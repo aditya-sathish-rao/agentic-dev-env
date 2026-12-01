@@ -59,6 +59,19 @@ else
 fi
 assert_refused "root identity" root /var/root
 
+# A sudo-shaped run that still carries the operator's environment: the refusal
+# must name both accounts from the account-mismatch branch, not claim the
+# configuration names root.
+if output=$(AGENTIC_DEV_ENV_USER="$run_user" AGENTIC_DEV_ENV_HOME="$run_home" verify_identity root /var/root 2>&1); then
+  status=0
+else
+  status=$?
+fi
+assert_refused "sudo carrying the operator's environment" \
+  "$run_user" "$run_home" root /var/root "different account than the one running it"
+[[ "$output" != *"refusing to configure root"* ]] ||
+  fail "sudo carrying the operator's environment was refused as root: $output"
+
 if output=$(unset AGENTIC_DEV_ENV_USER AGENTIC_DEV_ENV_HOME && HOME="$run_home" verify_identity 2>&1); then
   status=0
 else
@@ -80,6 +93,19 @@ if command -v nix >/dev/null 2>&1; then
   fi
   assert_refused "identity.nix with a mismatched environment" \
     "$configured_user" "$configured_home" "$run_user" "$run_home"
+
+  # The same evaluation must accept the identity the guard just verified and
+  # name the home the system records for that account.
+  if output=$(AGENTIC_DEV_ENV_USER="$run_user" AGENTIC_DEV_ENV_HOME="$run_home" \
+    USER="$run_user" HOME="$run_home" \
+    nix --extra-experimental-features 'nix-command flakes' eval --impure --raw \
+    --expr "(import \"$root/identity.nix\").homeDirectory" 2>&1); then
+    status=0
+  else
+    status=$?
+  fi
+  [[ $status -eq 0 ]] || fail "identity.nix refused the running account's own identity: $output"
+  [[ "$output" == "$run_home" ]] || fail "identity.nix named home '$output', not '$run_home'"
 fi
 
 printf 'identity.test: ok\n'

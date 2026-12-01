@@ -47,11 +47,15 @@ EOF
   fi
 
   if [[ "$configured_home" != "$running_home" ]]; then
+    local advice="Run ./rebuild.sh from a login session for $running_user."
+    if [[ -n "${AGENTIC_DEV_ENV_HOME:-}" ]]; then
+      advice="Unset AGENTIC_DEV_ENV_HOME so the home follows the running account."
+    fi
     cat >&2 <<EOF
 ==> identity: the rebuild is configuring a home that is not the running account's.
     configuring: $configured_user (home $configured_home)
     running:     $running_user (home $running_home)
-    Unset AGENTIC_DEV_ENV_HOME so the home follows the running account.
+    $advice
 EOF
     return 1
   fi

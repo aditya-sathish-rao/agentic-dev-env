@@ -67,10 +67,10 @@ cd ~/github/agentic-dev-env
 so a bare `./rebuild.sh` is right on the Mac you sit at; the mini passes `--mini`. On a fresh machine and on an
 existing one it does, in order:
 
-1. Checks the Xcode command line tools. If they are missing it starts the installer and
-   stops, so run it again when that finishes.
-2. Refuses to configure root, an account other than the one running it, or a home that is
+1. Refuses to configure root, an account other than the one running it, or a home that is
    not that account's real home.
+2. Checks the Xcode command line tools. If they are missing it starts the installer and
+   stops, so run it again when that finishes.
 3. Links the clone to `~/.agentic-dev-env`, so every config path resolves through one
    place and the clone can live anywhere. It refuses to nest when `~/.agentic-dev-env` is
    already a real directory.

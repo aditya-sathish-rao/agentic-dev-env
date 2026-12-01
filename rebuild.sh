@@ -67,7 +67,11 @@ esac
 # Nothing below this point may run for an identity that is not the process.
 verify_identity || exit 1
 
-# Impure evaluation reads these, so the flake follows whoever is logged in.
+# Impure evaluation reads these, so the flake follows whoever is logged in. USER
+# and HOME name the verified account too, so identity.nix agrees with the guard
+# even when the caller's HOME is stale from a non-login session.
+export USER="$USER_NAME"
+export HOME="$HOME_DIR"
 export AGENTIC_DEV_ENV_USER="$USER_NAME"
 export AGENTIC_DEV_ENV_HOME="$HOME_DIR"
 export AGENTIC_DEV_ENV_HOST="$HOST"

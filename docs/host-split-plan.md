@@ -81,7 +81,7 @@ Both machines run `host`; the mini also runs `vm`. The mini's host crew uses the
 operator's account, so there is no second macOS account. The primary runs `host` only.
 
 The mini's host crew gets its model key through `av inject`. The guest reaches the
-host gateway with the token created inside the VM; no host-side token file exists.
+host gateway with the token created inside the VM; no host-side token file is declared.
 
 `checks.aarch64-darwin.crew-targets` pins the placement and proves the guest's home
 configuration still evaluates, so a host file that silently loses a target fails in
@@ -191,7 +191,9 @@ admin password:
 5. **Run the rebuild as the operator**: `./rebuild.sh --mini`. `identity.nix` reads
    `AGENTIC_DEV_ENV_USER`, so running it as the intended account sets
    `system.primaryUser`, automatic sign-in, Homebrew ownership and the Home Manager
-   user consistently. No separate `crew` login is needed.
+   user consistently. No separate `crew` login is configured. The rebuild does not remove
+   an existing `crew` account or `/etc/crew-sandbox/model-token`, so inspect and clean both
+   up as described in [`docs/security-review.md`](security-review.md) section 2.
 6. **Complete the vault steps as the operator.** The host crew uses `av inject`, so
    save the model key, allow its launcher and harden `gh` as in the main setup guide.
 7. **Remember the changed boundary.** Host crewmates run as the operator and can

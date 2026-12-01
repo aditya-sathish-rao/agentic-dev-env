@@ -126,7 +126,9 @@ The order matters. Cloning firstmate _before_ the first rebuild is the step peop
 flowchart TD
     A["1. Clone firstmate to ~/firstmate<br/>BEFORE the first rebuild"] --> B["2. Clone this repo to ~/github/agentic-dev-env"]
     B --> C["3. Run ./rebuild.sh<br/>(--mini on the mini)"]
-    C --> D{"Xcode command line<br/>tools installed?"}
+    C --> D0{"Running as the account<br/>to configure, not root?"}
+    D0 -- "no" --> D0N["Stop and name both accounts"]
+    D0 -- "yes" --> D{"Xcode command line<br/>tools installed?"}
     D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run ./rebuild.sh when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
@@ -249,7 +251,9 @@ With no flag the host defaults to `primary`, so a bare `./rebuild.sh` works on t
 
 ```mermaid
 flowchart TD
-    S(["./rebuild.sh<br/>primary by default"]) --> X{"Xcode CLT<br/>present?"}
+    S(["./rebuild.sh<br/>primary by default"]) --> ID{"Running as the account<br/>to configure, not root?"}
+    ID -- "no" --> IDN["Stop and name both accounts"]
+    ID -- "yes" --> X{"Xcode CLT<br/>present?"}
     X -- "no" --> XI["Start installer, then stop.<br/>Re-run when done"]
     X -- "yes" --> L["Link the clone to ~/.agentic-dev-env<br/>so every config path resolves<br/>through one place"]
     L --> H["Set core.hooksPath to .githooks"]

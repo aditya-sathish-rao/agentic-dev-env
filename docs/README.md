@@ -67,15 +67,17 @@ cd ~/github/agentic-dev-env
 so a bare `./rebuild.sh` is right on the Mac you sit at; the mini passes `--mini`. On a fresh machine and on an
 existing one it does, in order:
 
-1. Checks the Xcode command line tools. If they are missing it starts the installer and
+1. Refuses to configure root, an account other than the one running it, or a home that is
+   not that account's real home.
+2. Checks the Xcode command line tools. If they are missing it starts the installer and
    stops, so run it again when that finishes.
-2. Links the clone to `~/.agentic-dev-env`, so every config path resolves through one
+3. Links the clone to `~/.agentic-dev-env`, so every config path resolves through one
    place and the clone can live anywhere. It refuses to nest when `~/.agentic-dev-env` is
    already a real directory.
-3. Sets `core.hooksPath` to `.githooks`.
-4. Installs [Determinate Nix](https://determinate.systems/nix) if `nix` is missing.
-5. Builds as the user who ran it: `nix build --impure`.
-6. Activates as root: `sudo nix-env --set`, then `sudo $SYSTEM/activate`. Expect one
+4. Sets `core.hooksPath` to `.githooks`.
+5. Installs [Determinate Nix](https://determinate.systems/nix) if `nix` is missing.
+6. Builds as the user who ran it: `nix build --impure`.
+7. Activates as root: `sudo nix-env --set`, then `sudo $SYSTEM/activate`. Expect one
    `sudo` prompt. See [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md).
 
 The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the
@@ -494,6 +496,7 @@ ever needed, `av save` it and inject it the same way rather than writing `~/.npm
 
 ```
 identity.nix        username, home directory and host, read from the environment
+identity-guard.sh   the identity refusal sourced by rebuild.sh, tested without root
 tools.nix           formatters and linters, shared by home.nix and the dev shell
 crew-tools.nix      the crew's runtime CLIs, built from nix/crew-tools
 nix/crew-tools/     pins.nix (versions + hashes), builders.nix (two shapes), locks/,
@@ -513,6 +516,7 @@ GLOSSARY.md         shared terms
 rebuild.sh          the only entry point: fresh machine, or re-apply changes (primary by default)
 .githooks/check     formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
+tests/              identity guard checks run by check --all
 .github/workflows/  CI that runs check --all on macOS
 .stylua.toml        Lua formatting style shared with the StyLua extension
 selene.toml         Lua lint rules (.selene/vim.yml defines Neovim globals)
@@ -549,7 +553,7 @@ pstack ships them, including `disable-model-invocation: true`, so the local
 
 ```sh
 .githooks/check --staged   # changed files, what the hook runs
-.githooks/check --all      # every tracked file, plus a flake evaluation
+.githooks/check --all      # every tracked file, identity tests and a flake evaluation
 ```
 
 `--staged` formats staged files with nixfmt, shfmt, StyLua, Prettier and Taplo, then
@@ -557,10 +561,10 @@ blocks the commit on statix, deadnix, ShellCheck, Selene or Taplo findings. It r
 only the files the formatters actually changed, so unstaged hunks in a partially staged
 file stay out of the commit.
 
-`--all` covers every tracked file and additionally evaluates the flake, which catches Nix
-errors that formatting and linting cannot (the evaluation is skipped when `nix` is not on
-`PATH`). `.github/workflows/checks.yml` runs the same command on macOS for pushes and pull
-requests, through the dev shell:
+`--all` covers every tracked file, runs the identity guard tests, and additionally
+evaluates the flake, which catches Nix errors that formatting and linting cannot (the
+evaluation is skipped when `nix` is not on `PATH`). `.github/workflows/checks.yml` runs
+the same command on macOS for pushes and pull requests, through the dev shell:
 
 ```sh
 nix develop --impure --command ./.githooks/check --all
@@ -584,8 +588,9 @@ machine that has never started the VM.
 
 Most of this is no longer needed, because the identity is dynamic.
 
-- **Another user, home or host.** `AGENTIC_DEV_ENV_USER`, `AGENTIC_DEV_ENV_HOME` and
-  `AGENTIC_DEV_ENV_HOST` override the identity. `AGENTIC_DEV_ENV_HOST` names the
+- **Another user, home or host.** Run `./rebuild.sh` as the account it should configure.
+  `AGENTIC_DEV_ENV_USER` and `AGENTIC_DEV_ENV_HOME` may only name that same account and
+  home; a different value is refused. `AGENTIC_DEV_ENV_HOST` names the
   `darwinConfigurations` attribute, not the machine hostname, and must agree with the
   `--primary`/`--mini` flag.
 - **Another config.** Add the `$HOME`-relative target and the repo path to the table in

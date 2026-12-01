@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Format and lint the repo. --all covers every tracked file, evaluates the flake.
+# Format and lint the repo. --all covers every tracked file, runs the identity guard
+# tests, and evaluates the flake.
 set -euo pipefail
 
 usage() {
@@ -192,12 +193,27 @@ if [[ -f "$principle_index" ]]; then
 fi
 
 if [[ "$mode" == all ]]; then
+  # The rebuild refuses an identity that is not the account running it, and that
+  # guard is callable without root. Prove each refusal shape here, before any
+  # configuration is evaluated.
+  "$root/tests/identity.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
-    nix_user="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
-    # Same identity rebuild.sh uses. The host is not read from the environment
-    # here: the loop below names each configuration explicitly.
-    export AGENTIC_DEV_ENV_USER="$nix_user"
-    export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$HOME}"
+    # shellcheck source=/dev/null
+    source "$root/identity-guard.sh"
+    # USER and HOME name the account running the check, as the system records
+    # it, never the configured one: identity.nix compares the AGENTIC_DEV_ENV_*
+    # values against them, so a genuine mismatch still fails. The host is not
+    # read from the environment here: the loop below names each configuration.
+    running_home="$(account_home "$user")"
+    if [[ -z "$running_home" ]]; then
+      echo "check: could not read a home directory for $user; directory services did not answer." >&2
+      exit 1
+    fi
+    export USER="$user"
+    export HOME="$running_home"
+    export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$user}"
+    export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$running_home}"
     # personal.nix is gitignored, so the flake cannot see it as a tracked file;
     # nix/personal.nix imports it by this absolute path. Absent, the generic
     # defaults apply and the evaluation still proves the configuration.

@@ -126,7 +126,9 @@ The order matters. Cloning firstmate _before_ the first rebuild is the step peop
 flowchart TD
     A["1. Clone firstmate to ~/firstmate<br/>BEFORE the first rebuild"] --> B["2. Clone this repo to ~/github/agentic-dev-env"]
     B --> C["3. Run ./rebuild.sh<br/>(--mini on the mini)"]
-    C --> D{"Xcode command line<br/>tools installed?"}
+    C --> D0{"Running as the account<br/>to configure, not root?"}
+    D0 -- "no" --> D0N["Stop and name both accounts"]
+    D0 -- "yes" --> D{"Xcode command line<br/>tools installed?"}
     D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run ./rebuild.sh when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
@@ -249,7 +251,9 @@ With no flag the host defaults to `primary`, so a bare `./rebuild.sh` works on t
 
 ```mermaid
 flowchart TD
-    S(["./rebuild.sh<br/>primary by default"]) --> X{"Xcode CLT<br/>present?"}
+    S(["./rebuild.sh<br/>primary by default"]) --> ID{"Running as the account<br/>to configure, not root?"}
+    ID -- "no" --> IDN["Stop and name both accounts"]
+    ID -- "yes" --> X{"Xcode CLT<br/>present?"}
     X -- "no" --> XI["Start installer, then stop.<br/>Re-run when done"]
     X -- "yes" --> L["Link the clone to ~/.agentic-dev-env<br/>so every config path resolves<br/>through one place"]
     L --> H["Set core.hooksPath to .githooks"]
@@ -267,6 +271,7 @@ flowchart TD
 A few details worth knowing:
 
 - The script refuses to nest if `~/.agentic-dev-env` is already a real directory.
+- Before it builds, the script refuses to configure root, an account other than the one running it, or a home that is not that account's real home.
 - The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the script.
 - Home-manager runs **last**. A failure before it leaves the system switched but the user links untouched.
 - `home-manager.backupFileExtension = "hm-bak"` (in `flake.nix`) means a plain file at a managed path, such as an old generated `~/.config/git/config`, is moved to `<path>.hm-bak` instead of aborting every link.
@@ -468,16 +473,16 @@ flowchart TD
 
     PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on macOS"]
     CI --> DEV["nix develop --impure --command<br/>./.githooks/check --all"]
-    DEV --> ALL["Every tracked file<br/>plus a flake evaluation"]
+    DEV --> ALL["Every tracked file,<br/>the identity guard tests,<br/>and a flake evaluation"]
 ```
 
 ```bash
 .githooks/check --staged   # changed files, what the hook runs (the default)
-.githooks/check --all      # every tracked file, plus a flake evaluation
+.githooks/check --all      # every tracked file, identity tests and a flake evaluation
 ```
 
 - `--staged` leaves unstaged hunks in a partially staged file out of the commit.
-- `--all` also evaluates the flake, which catches Nix errors that formatting and linting cannot. The evaluation is skipped when `nix` is not on `PATH`.
+- `--all` also runs the identity guard tests and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
 - CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `./rebuild.sh` has installed anything.
 - `rebuild.sh` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
 
@@ -524,6 +529,7 @@ flowchart TD
     DOTS --> HOME["home/<br/>wezterm, nvim, herdr, vscode,<br/>.pi, .agents/skills, AGENTS.md"]
 
     QA --> GH[".githooks/check, pre-commit"]
+    QA --> TST["tests/"]
     QA --> WF[".github/workflows/"]
     QA --> LNT[".stylua.toml, selene.toml,<br/>.selene/vim.yml, .prettierignore"]
 
@@ -533,6 +539,7 @@ flowchart TD
 
 ```text
 identity.nix          username, home directory and host, read from the environment
+identity-guard.sh     the identity refusal sourced by rebuild.sh, tested without root
 tools.nix             formatters and linters, shared by home.nix and the dev shell
 flake.nix             inputs pinned by flake.lock (nixpkgs, nix-darwin, home-manager,
                       nix-homebrew, automic-vault/isotopes tap, pi); evaluated impurely
@@ -548,6 +555,7 @@ GLOSSARY.md           shared terms
 rebuild.sh            the only entry point: fresh machine, or re-apply changes (primary by default)
 .githooks/check       formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
+tests/                identity guard checks run by check --all
 .github/workflows/    CI that runs check --all on macOS
 .stylua.toml          Lua formatting style shared with the StyLua extension
 selene.toml           Lua lint rules (.selene/vim.yml defines Neovim globals)
@@ -558,7 +566,7 @@ selene.toml           Lua lint rules (.selene/vim.yml defines Neovim globals)
 
 Most of this needs no changes, because the identity is dynamic.
 
-- **Another user, home or host.** Set `AGENTIC_DEV_ENV_USER`, `AGENTIC_DEV_ENV_HOME` and `AGENTIC_DEV_ENV_HOST`. `AGENTIC_DEV_ENV_HOST` names the `darwinConfigurations` attribute, not the machine hostname, and must agree with the `--primary`/`--mini` flag.
+- **Another user, home or host.** Run `./rebuild.sh` as the account it should configure. `AGENTIC_DEV_ENV_USER` and `AGENTIC_DEV_ENV_HOME` may only name that same account and home; a different value is refused. `AGENTIC_DEV_ENV_HOST` names the `darwinConfigurations` attribute, not the machine hostname, and must agree with the `--primary`/`--mini` flag.
 - **Another config file.** See the [cheat sheet](#day-to-day-cheat-sheet). A file whose content Nix generates is rendered or seeded instead of linked, depending on whether the application itself writes it.
 - **Homebrew is additive.** With `homebrew.onActivation.cleanup = "none"`, `brews` and `casks` are installed and upgraded and everything else on the machine is left alone. The price: deleting an entry here does not uninstall it. Run `brew uninstall --cask <name>` (or `brew zap <name>`). See [ADR-0006](docs/adr/0006-homebrew-is-additive.md).
 - **The Automic Vault tap.** The cask is not in homebrew-cask, so its tap is a flake input (`automic-vault-tap`, `flake = false`) installed by `nix-homebrew.taps`. Taps stay mutable on purpose, and the cask entry must stay fully qualified and `trusted`. See [ADR-0001](docs/adr/0001-homebrew-taps-stay-mutable.md).

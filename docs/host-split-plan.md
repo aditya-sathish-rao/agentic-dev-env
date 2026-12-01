@@ -24,8 +24,6 @@ primary.nix          this machine: imports the shared base, holds what is only t
 mini.nix             the mini: imports the shared base, holds what is only true there
 crew-targets.nix     shared: the crew.targets option, which places the crew stack
 crew-sandbox.nix     shared: the proxy and broker services, gated on crew.targets
-crew-user.nix        the `user` target: the dedicated macOS account and its home
-crew-home.nix        the `user` target: that account's trimmed home configuration
 nix/guest-fleet.nix  the `vm` target: the guest's firstmate clone, herdr and alias
 home-manager.nix     shared: which user gets which home configuration
 configuration.nix    shared: system base (macOS defaults, Homebrew, fonts, Tailscale)
@@ -66,7 +64,7 @@ every module that belongs to one place gates on it:
 ```nix
 # crew-targets.nix
 options.crew.targets = lib.mkOption {
-  type = lib.types.listOf (lib.types.enum [ "host" "user" "vm" ]);
+  type = lib.types.listOf (lib.types.enum [ "host" "vm" ]);
   default = [ "host" ];
 };
 
@@ -74,22 +72,16 @@ options.crew.targets = lib.mkOption {
 # mini.nix:     crew.targets = [ "host" "vm" ];
 ```
 
-| Target | Where the stack lives      | Boundary                                     | Apple builds  | Model key                                |
-| ------ | -------------------------- | -------------------------------------------- | ------------- | ---------------------------------------- |
-| `host` | the operator's account     | none                                         | yes           | `av inject`                              |
-| `user` | a dedicated `crew` account | macOS user permissions — secrets, not source | yes, unsigned | the host gateway, from a token file      |
-| `vm`   | the Lima guest, as `agent` | the guest kernel, nftables and the proxy     | no            | the host gateway, from the guest's token |
+| Target | Where the stack lives      | Boundary                                 | Apple builds | Model key                                |
+| ------ | -------------------------- | ---------------------------------------- | ------------ | ---------------------------------------- |
+| `host` | the operator's account     | none                                     | yes          | `av inject`                              |
+| `vm`   | the Lima guest, as `agent` | the guest kernel, nftables and the proxy | no           | the host gateway, from the guest's token |
 
 Both machines run `host`; the mini also runs `vm`. The mini's host crew uses the
 operator's account, so there is no second macOS account. The primary runs `host` only.
 
-The optional `user` target remains available for a machine that needs a separate
-worker account. `crew-user.nix` creates its `crew` account and group only when that
-target is enabled; neither current host enables it.
-
 The mini's host crew gets its model key through `av inject`. The guest reaches the
-host gateway with the token created inside the VM. No host-side
-`/etc/crew-sandbox/model-token` is needed without the `user` target.
+host gateway with the token created inside the VM; no host-side token file is declared.
 
 `checks.aarch64-darwin.crew-targets` pins the placement and proves the guest's home
 configuration still evaluates, so a host file that silently loses a target fails in
@@ -199,7 +191,9 @@ admin password:
 5. **Run the rebuild as the operator**: `./rebuild.sh --mini`. `identity.nix` reads
    `AGENTIC_DEV_ENV_USER`, so running it as the intended account sets
    `system.primaryUser`, automatic sign-in, Homebrew ownership and the Home Manager
-   user consistently. No `crew` login or `/etc/crew-sandbox/model-token` is needed.
+   user consistently. No separate `crew` login is configured. The rebuild does not remove
+   an existing `crew` account or `/etc/crew-sandbox/model-token`, so inspect and clean both
+   up as described in [`docs/security-review.md`](security-review.md) section 2.
 6. **Complete the vault steps as the operator.** The host crew uses `av inject`, so
    save the model key, allow its launcher and harden `gh` as in the main setup guide.
 7. **Remember the changed boundary.** Host crewmates run as the operator and can

@@ -1,6 +1,7 @@
 # 0010. The crew runs in one VM, and nothing from the host is mounted
 
 - Status: Accepted
+- Amended by: [ADR-0011](0011-mini-host-lane-is-trusted.md)
 - Date: 2026-11-21
 
 ## Context

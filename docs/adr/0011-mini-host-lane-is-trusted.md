@@ -39,11 +39,11 @@ placement to the isolation lane, so the host crew is not claimed to have been el
 
 Two facts about the mini's machine state are part of this acceptance:
 
-- FileVault is off on the mini and automatic login is enabled as `m2-pro`, because the
-  crew-sandbox proxy and broker are launchd user agents and need a GUI session after a reboot.
-  Automatic sign-in cannot work with FileVault on, so the disk is unencrypted. Physical access
-  to the machine is therefore full compromise of the account, the vault session and every
-  credential on it. That is accepted because the mini holds no personal data.
+- FileVault is off on the mini and automatic login is enabled for the operator's account,
+  because the crew-sandbox proxy and broker are launchd user agents and need a GUI session
+  after a reboot. Automatic sign-in cannot work with FileVault on, so the disk is unencrypted.
+  Physical access to the machine is therefore full compromise of the account, the vault session
+  and every credential on it. That is accepted because the mini holds no personal data.
 - Remote Login is declared: `mini.nix` gives the headless module the operator's SSH key, and
   the module enables key-only sshd, so a rebuild re-establishes it. Screen Sharing is enabled
   on the machine by hand; Nix does not manage it, and this repo adds no option or declaration

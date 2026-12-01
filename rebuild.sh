@@ -3,6 +3,11 @@
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
+# The identity guard is a separate sourceable file so tests can exercise it
+# without running the rebuild.
+# shellcheck source=/dev/null
+source "$DIR/identity-guard.sh"
+
 usage() {
   cat <<'EOF'
 usage: ./rebuild.sh [--primary | --mini]
@@ -58,6 +63,10 @@ case "$HOST" in
     exit 1
     ;;
 esac
+
+# Nothing below this point may run for an identity that is not the process.
+verify_identity || exit 1
+
 # Impure evaluation reads these, so the flake follows whoever is logged in.
 export AGENTIC_DEV_ENV_USER="$USER_NAME"
 export AGENTIC_DEV_ENV_HOME="$HOME_DIR"

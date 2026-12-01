@@ -192,6 +192,11 @@ if [[ -f "$principle_index" ]]; then
 fi
 
 if [[ "$mode" == all ]]; then
+  # The rebuild refuses an identity that is not the account running it, and that
+  # guard is callable without root. Prove both refusal shapes here, before any
+  # configuration is evaluated.
+  "$root/tests/identity.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
     nix_user="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
     # Same identity rebuild.sh uses. The host is not read from the environment

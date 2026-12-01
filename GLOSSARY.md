@@ -285,7 +285,7 @@ flowchart LR
 
 ### crew VM
 
-The one [Lima](https://lima-vm.io) guest defined by [`crew-sandbox` v0.1.0](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/lima/lima.yaml), which the fleet will run inside. It is **replaced rather than patched**: changing its definition means destroying it and creating it again.
+The one [Lima](https://lima-vm.io) guest defined by [`crew-sandbox` v0.1.0](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/lima/lima.yaml), which runs the untrusted lane; a crewmate on the [host](#host) lane runs with no boundary, as [ADR-0011](docs/adr/0011-mini-host-lane-is-trusted.md) records. It is **replaced rather than patched**: changing its definition means destroying it and creating it again.
 
 ### guest
 

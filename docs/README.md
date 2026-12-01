@@ -317,8 +317,9 @@ Then allow the launcher for it, as in step 4.
 ## Sandbox
 
 Worktrees isolate git state, not authority. A crewmate runs as you: your files, your `gh`
-token, your network. The boundary is one Linux VM around the fleet, declared here like
-everything else.
+token, your network. The `vm` target bounds the work placed in it with one Linux VM; the
+`host` target has no boundary, and the trust that accepts is recorded in
+[ADR-0011](adr/0011-mini-host-lane-is-trusted.md).
 
 [`crew-sandbox` v0.1.0](https://github.com/aditya-sathish-rao/crew-sandbox) defines that VM:
 Lima on Apple's `vz` driver, Ubuntu 26.04 LTS pinned by image digest. This flake consumes

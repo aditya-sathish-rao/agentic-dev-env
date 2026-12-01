@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Format and lint the repo. --all covers every tracked file, evaluates the flake.
+# Format and lint the repo. --all covers every tracked file, runs the identity guard
+# tests, and evaluates the flake.
 set -euo pipefail
 
 usage() {
@@ -193,7 +194,7 @@ fi
 
 if [[ "$mode" == all ]]; then
   # The rebuild refuses an identity that is not the account running it, and that
-  # guard is callable without root. Prove both refusal shapes here, before any
+  # guard is callable without root. Prove each refusal shape here, before any
   # configuration is evaluated.
   "$root/tests/identity.test.sh"
 

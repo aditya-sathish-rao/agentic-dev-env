@@ -188,10 +188,10 @@ admin password:
 4. **Accept the Xcode licence once** (`sudo xcodebuild -license accept`) and install
    the command-line tools if the host crew will build for Apple platforms. Builds
    are unsigned; signing stays on the laptop.
-5. **Run the rebuild as the operator**: `./rebuild.sh --mini`. `identity.nix` reads
-   `AGENTIC_DEV_ENV_USER`, so running it as the intended account sets
-   `system.primaryUser`, automatic sign-in, Homebrew ownership and the Home Manager
-   user consistently. No separate `crew` login is configured. The rebuild does not remove
+5. **Run the rebuild as the operator**: `./rebuild.sh --mini`. The rebuild refuses
+   an identity that is not the account running it, so running it as the intended
+   account sets `system.primaryUser`, automatic sign-in, Homebrew ownership and the
+   Home Manager user consistently. No separate `crew` login is configured. The rebuild does not remove
    an existing `crew` account or `/etc/crew-sandbox/model-token`, so inspect and clean both
    up as described in [`docs/security-review.md`](security-review.md) section 2.
 6. **Complete the vault steps as the operator.** The host crew uses `av inject`, so

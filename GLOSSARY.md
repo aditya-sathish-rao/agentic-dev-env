@@ -313,7 +313,7 @@ The host-side GitHub App service, started as a launchd user agent by the `crew-s
 
 ### check
 
-The tracked `.githooks/check` module that formats and lints this repo. `--staged` is the default and what git runs through `.githooks/pre-commit`; `--all` checks every tracked file and also evaluates the flake.
+The tracked `.githooks/check` module that formats and lints this repo. `--staged` is the default and what git runs through `.githooks/pre-commit`; `--all` checks every tracked file, runs the identity guard tests and also evaluates the flake.
 
 | Tool                                   | Used on                             | Kind                                              |
 | -------------------------------------- | ----------------------------------- | ------------------------------------------------- |

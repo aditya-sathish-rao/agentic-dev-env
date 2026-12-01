@@ -473,16 +473,16 @@ flowchart TD
 
     PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on macOS"]
     CI --> DEV["nix develop --impure --command<br/>./.githooks/check --all"]
-    DEV --> ALL["Every tracked file<br/>plus a flake evaluation"]
+    DEV --> ALL["Every tracked file,<br/>the identity guard tests,<br/>and a flake evaluation"]
 ```
 
 ```bash
 .githooks/check --staged   # changed files, what the hook runs (the default)
-.githooks/check --all      # every tracked file, plus a flake evaluation
+.githooks/check --all      # every tracked file, identity tests and a flake evaluation
 ```
 
 - `--staged` leaves unstaged hunks in a partially staged file out of the commit.
-- `--all` also evaluates the flake, which catches Nix errors that formatting and linting cannot. The evaluation is skipped when `nix` is not on `PATH`.
+- `--all` also runs the identity guard tests and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
 - CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `./rebuild.sh` has installed anything.
 - `rebuild.sh` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
 

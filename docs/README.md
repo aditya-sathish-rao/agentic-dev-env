@@ -553,7 +553,7 @@ pstack ships them, including `disable-model-invocation: true`, so the local
 
 ```sh
 .githooks/check --staged   # changed files, what the hook runs
-.githooks/check --all      # every tracked file, plus a flake evaluation
+.githooks/check --all      # every tracked file, identity tests and a flake evaluation
 ```
 
 `--staged` formats staged files with nixfmt, shfmt, StyLua, Prettier and Taplo, then
@@ -561,10 +561,10 @@ blocks the commit on statix, deadnix, ShellCheck, Selene or Taplo findings. It r
 only the files the formatters actually changed, so unstaged hunks in a partially staged
 file stay out of the commit.
 
-`--all` covers every tracked file and additionally evaluates the flake, which catches Nix
-errors that formatting and linting cannot (the evaluation is skipped when `nix` is not on
-`PATH`). `.github/workflows/checks.yml` runs the same command on macOS for pushes and pull
-requests, through the dev shell:
+`--all` covers every tracked file, runs the identity guard tests, and additionally
+evaluates the flake, which catches Nix errors that formatting and linting cannot (the
+evaluation is skipped when `nix` is not on `PATH`). `.github/workflows/checks.yml` runs
+the same command on macOS for pushes and pull requests, through the dev shell:
 
 ```sh
 nix develop --impure --command ./.githooks/check --all

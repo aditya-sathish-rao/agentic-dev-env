@@ -200,15 +200,15 @@ if [[ "$mode" == all ]]; then
   if command -v nix >/dev/null 2>&1; then
     # shellcheck source=/dev/null
     source "$root/identity-guard.sh"
-    nix_user="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
-    nix_home="$(account_home "$nix_user")"
-    # Same identity rebuild.sh uses, including the home the system records for
-    # that account, so identity.nix agrees with the guard. The host is not read
-    # from the environment here: the loop below names each configuration.
-    export USER="$nix_user"
-    export HOME="$nix_home"
-    export AGENTIC_DEV_ENV_USER="$nix_user"
-    export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$nix_home}"
+    # USER and HOME name the account running the check, as the system records
+    # it, never the configured one: identity.nix compares the AGENTIC_DEV_ENV_*
+    # values against them, so a genuine mismatch still fails. The host is not
+    # read from the environment here: the loop below names each configuration.
+    running_home="$(account_home "$user")"
+    export USER="$user"
+    export HOME="$running_home"
+    export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$user}"
+    export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$running_home}"
     # personal.nix is gitignored, so the flake cannot see it as a tracked file;
     # nix/personal.nix imports it by this absolute path. Absent, the generic
     # defaults apply and the evaluation still proves the configuration.

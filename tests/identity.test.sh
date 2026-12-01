@@ -6,10 +6,6 @@ set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 run_user=$(id -un)
-run_home=$(dscl . -read "/Users/$run_user" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p')
-if [[ -z "$run_home" ]]; then
-  run_home=$(id -P "$run_user" | cut -d: -f9)
-fi
 
 # shellcheck source=/dev/null
 source "$root/identity-guard.sh"
@@ -20,6 +16,15 @@ fail() {
   printf 'identity.test: %s\n' "$*" >&2
   exit 1
 }
+
+# The home the system records for the running account, read independently of the
+# guard. A failed read falls through to id -P and a missing oracle fails loudly,
+# so no assertion below can pass vacuously.
+run_home=$(dscl . -read "/Users/$run_user" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p') || true
+if [[ -z "$run_home" ]]; then
+  run_home=$(id -P "$run_user" 2>/dev/null | cut -d: -f9) || true
+fi
+[[ -n "$run_home" ]] || fail "could not read a home directory for $run_user"
 
 assert_refused() {
   local description=$1

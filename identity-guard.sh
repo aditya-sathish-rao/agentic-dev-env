@@ -21,10 +21,19 @@ account_home() {
 # actually being root; the real invocation passes neither.
 verify_identity() {
   local running_user running_home configured_user configured_home
-  running_user="${1:-$(id -un)}"
-  running_home="${2:-$(account_home "$running_user")}"
+  running_user="${1-$(id -un)}"
+  running_home="${2-$(account_home "$running_user")}"
   configured_user="${AGENTIC_DEV_ENV_USER:-$running_user}"
   configured_home="${AGENTIC_DEV_ENV_HOME:-$HOME}"
+
+  if [[ -z "$running_user" || -z "$running_home" ]]; then
+    cat >&2 <<EOF
+==> identity: could not read the account running this rebuild.
+    account: ${running_user:-unknown} (home ${running_home:-unknown})
+    Check that directory services answer for this account, then run ./rebuild.sh again.
+EOF
+    return 1
+  fi
 
   if [[ "$configured_user" == root ]]; then
     cat >&2 <<EOF

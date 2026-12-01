@@ -61,6 +61,15 @@ if [[ "$run_user" != root ]]; then
     "$run_user" "$configured_home" "$run_home"
 fi
 
+# An unreadable oracle is unknown, not a match: with HOME set-but-empty (the
+# automation shape) an empty running home must refuse instead of accepting "".
+if output=$(unset AGENTIC_DEV_ENV_USER AGENTIC_DEV_ENV_HOME && HOME='' verify_identity "$run_user" "" 2>&1); then
+  status=0
+else
+  status=$?
+fi
+assert_refused "an unreadable running home" "$run_user" "could not read"
+
 # A sudo-shaped run: both the configured and running accounts are root, but the
 # guard is called with those values instead of the test becoming root.
 if output=$(AGENTIC_DEV_ENV_USER=root AGENTIC_DEV_ENV_HOME=/var/root verify_identity root /var/root 2>&1); then

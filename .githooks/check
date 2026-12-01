@@ -205,6 +205,10 @@ if [[ "$mode" == all ]]; then
     # values against them, so a genuine mismatch still fails. The host is not
     # read from the environment here: the loop below names each configuration.
     running_home="$(account_home "$user")"
+    if [[ -z "$running_home" ]]; then
+      echo "check: could not read a home directory for $user; directory services did not answer." >&2
+      exit 1
+    fi
     export USER="$user"
     export HOME="$running_home"
     export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$user}"

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30
+- Amends: [ADR-0010](0010-crew-runs-in-one-vm.md)
 
 ## Context
 
@@ -15,6 +16,10 @@ The alternative - a second macOS account, or no host lane at all - was considere
 rejected. A macOS account is the weakest boundary anyway, the mini is a dedicated machine, and
 the mini's credentials are scoped to it. This record states the trust decision so the next
 reader knows what was accepted rather than inferring an isolation that is not there.
+
+ADR-0010 remains the record for the guest itself: its Lima definition, account split, egress
+rule and other accepted properties are unchanged. This record scopes that record's one-VM
+placement to the isolation lane, so the host crew is not claimed to have been eliminated.
 
 ## Decision
 
@@ -39,8 +44,10 @@ Two facts about the mini's machine state are part of this acceptance:
   Automatic sign-in cannot work with FileVault on, so the disk is unencrypted. Physical access
   to the machine is therefore full compromise of the account, the vault session and every
   credential on it. That is accepted because the mini holds no personal data.
-- Remote Login and Screen Sharing are enabled on the machine by hand. Nix does not manage
-  either one, and this repo adds no option or declaration for them.
+- Remote Login is declared: `mini.nix` gives the headless module the operator's SSH key, and
+  the module enables key-only sshd, so a rebuild re-establishes it. Screen Sharing is enabled
+  on the machine by hand; Nix does not manage it, and this repo adds no option or declaration
+  for it.
 
 ## Consequences
 
@@ -51,8 +58,8 @@ Two facts about the mini's machine state are part of this acceptance:
   signs itself in. Locking the machine away is part of the policy, not something the
   configuration enforces.
 - Screen Sharing authenticates with the account password, so key-only SSH is not the machine's
-  only way in. Remote Login and Screen Sharing are machine state to re-check after a rebuild,
-  not properties the configuration proves.
+  only way in. Screen Sharing is machine state to re-check after a rebuild; Remote Login is not,
+  because the configuration declares its key and the rebuild re-establishes sshd.
 - The VM remains the isolation boundary for untrusted work. A task that must be isolated has
   to run in the guest; running it on the host lane gets no boundary at all.
 - Retiring the `user` target removed the only macOS-account boundary this repo could draw. A

@@ -132,47 +132,7 @@ let
         platforms = systems;
       };
     };
-
-  # RTK publishes tar.gz archives with the binary inside, named differently per platform.
-  # macOS: rtk-aarch64-apple-darwin.tar.gz, rtk-x86_64-apple-darwin.tar.gz
-  # Linux: rtk-aarch64-unknown-linux-gnu.tar.gz, rtk-x86_64-unknown-linux-musl.tar.gz
-  # The archive contains the bare binary, not a directory, so we use dontUnpack.
-  rtkBinary =
-    {
-      name,
-      version,
-      hash,
-      ...
-    }:
-    let
-      system = stdenv.hostPlatform.system;
-      baseOs = if lib.strings.hasSuffix "darwin" system then "apple-darwin" else "unknown-linux-gnu";
-      arch = if lib.strings.hasPrefix "aarch64" system then "aarch64" else "x86_64";
-      # Linux x86_64 uses musl, not gnu
-      os = if lib.strings.hasPrefix "x86_64" system && lib.strings.hasSuffix "linux" system then "unknown-linux-musl" else baseOs;
-      asset = "rtk-${arch}-${os}.tar.gz";
-    in
-    stdenv.mkDerivation {
-      pname = name;
-      inherit version;
-      src = fetchurl {
-        url = "https://github.com/rtk-ai/rtk/releases/download/v${version}/${asset}";
-        hash = hash.${system};
-      };
-      dontUnpack = true;
-      installPhase = ''
-        runHook preInstall
-        mkdir -p $out/bin
-        tar -xzf $src
-        install -m 0755 rtk $out/bin/rtk
-        runHook postInstall
-      '';
-      meta = {
-        mainProgram = "rtk";
-        platforms = systems;
-      };
-    };
 in
 {
-  inherit npmCli releaseBinary plainBinary rtkBinary;
+  inherit npmCli releaseBinary plainBinary;
 }

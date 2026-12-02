@@ -6,6 +6,9 @@
   before you design, debug, refactor, review, test, or declare work done, read the leaf skill for
   every principle that applies, and name the principles that changed a decision. They bind every
   agent and every harness, including ones that do not surface skills.
+- When asked to add, change, or remove a skill, read `docs/adding-a-skill.md` in this repo first
+  and follow it. It says which directory a skill goes in (shared, primary-only, mini-only), the
+  `SKILL.md` shape, and the vendored-file rules.
 - Never use the em dash "—". Use plain dash "-" instead
 - When writing commit messages, NEVER auto-add your agent name as co-author
 - Never manually modify CHANGELOG.md files or any files that are marked as auto-generated

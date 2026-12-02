@@ -22,7 +22,5 @@ let
   plainPackages = builtins.mapAttrs (
     name: pin: builders.plainBinary ({ inherit name; } // pin)
   ) pins.plain;
-
-  rtkPackage = builders.rtkBinary ({ name = "rtk"; } // pins.plain.rtk);
 in
-npmPackages // releasePackages // plainPackages // { rtk = rtkPackage; }
+npmPackages // releasePackages // plainPackages

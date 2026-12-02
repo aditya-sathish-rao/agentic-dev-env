@@ -417,7 +417,9 @@ flowchart LR
     AG --> D["~/.claude/CLAUDE.md<br/>~/.claude/AGENTS.md"]
 ```
 
-Vendored skills are re-copied here to update: `lavish` (MIT, from [kunchenguid/lavish-axi](https://github.com/kunchenguid/lavish-axi)), `stow`, the pstack set (`bro`, `teach`, and the `principle-*` leaves in `software-engineering-principles/`), and the 27 skills of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, pinned at `49dd158d1076134a641b33efb035946536778336`, the commit the `mattpocock-skills` entry in Anthropic's `claude-plugins-official` marketplace resolves to). Upstream's `teach` is vendored as `matt-pocock-teach`, because the pstack `teach` already owns that name.
+Vendored skills are re-copied here to update: `lavish` (MIT, from [kunchenguid/lavish-axi](https://github.com/kunchenguid/lavish-axi)), `stow`, the pstack set (`bro`, `teach`, and the `principle-*` leaves in `software-engineering-principles/`), the 27 skills of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, pinned at `49dd158d1076134a641b33efb035946536778336`, the commit the `mattpocock-skills` entry in Anthropic's `claude-plugins-official` marketplace resolves to), and `ponytail` (from [dietrichgebert/ponytail](https://github.com/dietrichgebert/ponytail), pinned at `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`). Upstream's `teach` is vendored as `matt-pocock-teach`, because the pstack `teach` already owns that name.
+
+To add a skill, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 
 The engineering principles apply to every agent and task. Their leaves stay exactly as pstack ships them, including `disable-model-invocation: true`, so the local `engineering-principles` skill is the model-invocable index that routes to them, and `home/AGENTS.md` makes that index mandatory for harnesses that do not surface skills. See [ADR-0007](docs/adr/0007-engineering-principles-are-skills.md).
 
@@ -625,6 +627,7 @@ Decisions that are not obvious from the code are recorded in [`docs/adr/`](docs/
 | [0006](docs/adr/0006-homebrew-is-additive.md)              | Homebrew is additive, never prunes              |
 | [0007](docs/adr/0007-engineering-principles-are-skills.md) | Engineering principles are skills               |
 | [0008](docs/adr/0008-vscode-owns-its-settings.md)          | VS Code owns its settings file                  |
+| [0012](docs/adr/0012-ponytail-skill-for-lazy-dev-mode.md)  | Ponytail skill for lazy senior dev mode         |
 
 ## Glossary
 

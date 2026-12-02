@@ -36,4 +36,4 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 
 ## Source
 
-This skill is based on the [ponytail](https://github.com/dietrichgebert/ponytail) project by Dietrich Gebert - "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote."
+This skill is based on the [ponytail](https://github.com/dietrichgebert/ponytail) project by Dietrich Gebert - "Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never write."

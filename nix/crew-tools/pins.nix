@@ -81,15 +81,5 @@
         "x86_64-linux" = "sha256-FNnovItKngEY13wyJm921GHwm0A0LrI3UpYL2J9Zkp0=";
       };
     };
-    rtk = {
-      version = "1.3.0";
-      owner = "rtk-ai";
-      hash = {
-        "aarch64-darwin" = "sha256-+BXt5NGSlBUPtNXNa+M3ogB6xiG40/Zp9cnc55lu8TQ=";
-        "x86_64-darwin" = "sha256-xgoEMHixGQU9ndrXgXeAB/FIPnjlZ5AKMhjcWki27i8=";
-        "aarch64-linux" = "sha256-hfQB6ZETaCekR/oOBEHPheadXvCyqZ2UqCWp+uOyGSs=";
-        "x86_64-linux" = "sha256-ze+EExEVkmoanEKqTsJM2t+sQw11f5BCTTwHh2qoMWM=";
-      };
-    };
   };
 }

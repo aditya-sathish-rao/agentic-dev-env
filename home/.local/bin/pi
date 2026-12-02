@@ -16,6 +16,11 @@
 # `--list-models`) pass through, so firstmate's help and version detection never
 # waits on a vault approval. Only the first argument decides: a later word that
 # happens to be "auth" is prompt text, not a subcommand.
+#
+# RTK wrapping: commands that produce verbose output are wrapped with `rtk` to
+# compress output and reduce token consumption by 60-90%. The command list is
+# configurable via RTK_WRAP_COMMANDS env var (space-separated "cmd:sub1,sub2"
+# or just "cmd" for all subcommands).
 set -u
 
 real=''
@@ -32,16 +37,90 @@ if [[ -z $real ]]; then
   exit 127
 fi
 
+# Probes that cannot use a model key pass through
 case ${1:-} in
   --help | --version | --list-models | auth | update) exec "$real" "$@" ;;
 esac
+
+# RTK wrapping logic
+cmd=${1:-}
+rtk_wrap=0
+
+# Check if rtk is available
+if command -v rtk >/dev/null 2>&1; then
+  # Allow opt-out via env
+  if [[ ${NO_RTK:-} != "1" ]]; then
+    # Avoid double-wrapping
+    if [[ ${RTK_WRAPPED:-} != "1" ]]; then
+      # Default command list (can be overridden by RTK_WRAP_COMMANDS env var)
+      # Format: "command:sub1,sub2" or "command" (all subcommands)
+      default_rtk_commands=(
+        "nix:build,flake,develop,fmt,eval"
+        "rebuild.sh"
+        "git:diff,log,show"
+        "rg"
+        "nixfmt"
+        "shfmt"
+        "stylua"
+        "statix"
+        "deadnix"
+        "shellcheck"
+        "selene"
+        "swiftlint"
+        "swift-format"
+        "cargo:test,check,clippy,build"
+      )
+
+      # Use env var if set, otherwise defaults
+      if [[ -n ${RTK_WRAP_COMMANDS:-} ]]; then
+        IFS=' ' read -ra rtk_commands <<< "$RTK_WRAP_COMMANDS"
+      else
+        rtk_commands=("${default_rtk_commands[@]}")
+      fi
+
+      # Check if command matches
+      for entry in "${rtk_commands[@]}"; do
+        if [[ $entry == *:* ]]; then
+          base_cmd=${entry%%:*}
+          sub_cmds=${entry#*:}
+          if [[ $cmd == "$base_cmd" ]]; then
+            # Check subcommand
+            IFS=',' read -ra subs <<< "$sub_cmds"
+            for sub in "${subs[@]}"; do
+              if [[ ${2:-} == "$sub" ]]; then
+                rtk_wrap=1
+                break 2
+              fi
+            done
+          fi
+        else
+          # Match command exactly (for commands without subcommands like rebuild.sh, rg)
+          if [[ $cmd == "$entry" ]]; then
+            rtk_wrap=1
+            break
+          fi
+        fi
+      done
+    fi
+  fi
+fi
 
 key_file="$HOME/.config/agentic-dev-env/model-key-secret"
 key=''
 [[ -r $key_file ]] && IFS= read -r key <"$key_file"
 
 if [[ -n $key && -z ${!key:-} ]] && command -v av >/dev/null 2>&1; then
-  exec av inject "+$key" -- "${BASH_SOURCE[0]}" "$@"
+  if [[ $rtk_wrap -eq 1 ]]; then
+    export RTK_WRAPPED=1
+    exec av inject "+$key" -- rtk "${BASH_SOURCE[0]}" "$@"
+  else
+    exec av inject "+$key" -- "${BASH_SOURCE[0]}" "$@"
+  fi
+fi
+
+if [[ $rtk_wrap -eq 1 ]]; then
+  export RTK_WRAPPED=1
+  exec rtk "$real" "$@"
 fi
 
 exec "$real" "$@"

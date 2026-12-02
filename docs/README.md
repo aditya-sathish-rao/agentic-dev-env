@@ -510,6 +510,7 @@ tailscale.nix       system: the Tailscale daemon
 home.nix            user: packages, zsh, starship, link table, rendered VS Code settings
 home/               the config files (wezterm, nvim, herdr, vscode, .pi, .agents/skills, AGENTS.md)
 docs/adr/           one record per decision that is not obvious from the code
+docs/adding-a-skill.md  how to add a skill (shared, primary-only, mini-only)
 .lavish/crew-sandbox-task.md    how the sandbox works, piece by piece, with the reasoning
 .lavish/crew-sandbox-review.md  the review of the sandbox: findings, evidence, order of work
 GLOSSARY.md         shared terms
@@ -534,11 +535,15 @@ host comes from the configuration name in `flake.nix`, not from the environment,
 evaluates both directories. Skills
 vendored from elsewhere are re-copied here to update: `lavish` (MIT, from
 [kunchenguid/lavish-axi](https://github.com/kunchenguid/lavish-axi)), `stow`, the pstack
-set (`bro`, `teach`, and the `principle-*` leaves in `software-engineering-principles/`), and
-the 27 skills of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, pinned at
+set (`bro`, `teach`, and the `principle-*` leaves in `software-engineering-principles/`), the
+27 skills of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, pinned at
 `49dd158d1076134a641b33efb035946536778336`, the commit the `mattpocock-skills` entry in
-Anthropic's `claude-plugins-official` marketplace resolves to). Upstream's `teach` is vendored
+Anthropic's `claude-plugins-official` marketplace resolves to), and `ponytail` (from
+[dietrichgebert/ponytail](https://github.com/dietrichgebert/ponytail), pinned at
+`ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`). Upstream's `teach` is vendored
 as `matt-pocock-teach`, because the pstack `teach` already owns that name.
+
+To add a skill, see [adding-a-skill.md](adding-a-skill.md).
 
 The engineering principles apply to every agent and every task. Their leaves stay exactly as
 pstack ships them, including `disable-model-invocation: true`, so the local

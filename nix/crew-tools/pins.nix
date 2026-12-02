@@ -85,10 +85,10 @@
       version = "1.3.0";
       owner = "rtk-ai";
       hash = {
-        "aarch64-darwin" = "sha256-f815ede4d19294150fb4d5cd6be337a2007ac621b8d3f669f5c9dce7996ef134";
-        "x86_64-darwin" = "sha256-c60a043078b119053d9ddad781778007f1483e78e567900a3218dc5a48b6ee2f";
-        "aarch64-linux" = "sha256-85f401e991136827a447fa0e0441cf85e69d5ef0b2a99d94a825a9fae3b2192b";
-        "x86_64-linux" = "sha256-cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163";
+        "aarch64-darwin" = "sha256-+BXt5NGSlBUPtNXNa+M3ogB6xiG40/Zp9cnc55lu8TQ=";
+        "x86_64-darwin" = "sha256-xgoEMHixGQU9ndrXgXeAB/FIPnjlZ5AKMhjcWki27i8=";
+        "aarch64-linux" = "sha256-hfQB6ZETaCekR/oOBEHPheadXvCyqZ2UqCWp+uOyGSs=";
+        "x86_64-linux" = "sha256-ze+EExEVkmoanEKqTsJM2t+sQw11f5BCTTwHh2qoMWM=";
       };
     };
   };

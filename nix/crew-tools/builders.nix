@@ -4,8 +4,10 @@
   lib,
   stdenv,
   fetchurl,
+  fetchFromGitHub,
   buildNpmPackage,
   nodejs_24,
+  python3,
   makeWrapper,
   ...
 }:
@@ -132,7 +134,124 @@ let
         platforms = systems;
       };
     };
+  # A Python CLI built from its GitHub tag. graphify is the only one, and it is
+  # not in the pinned nixpkgs, so it is pinned here like the rest of the crew
+  # tooling (ADR-0009).
+  #
+  # The output is a python3.withPackages environment, not the bare derivation.
+  # graphify re-execs itself as `python -m graphify` to pin PYTHONHASHSEED, and
+  # under a plain console-script wrapper that re-exec starts the store
+  # interpreter with no sys.path and dies with "No module named graphify". A
+  # withPackages environment carries a PYTHONPATH that survives the re-exec, so
+  # the determinism guarantee is kept rather than skipped.
+  pythonPackage =
+    {
+      name,
+      version,
+      hash,
+      ...
+    }:
+    let
+      graphify = python3.pkgs.buildPythonPackage {
+        pname = name;
+        inherit version;
+        pyproject = true;
+        src = fetchFromGitHub {
+          owner = "Graphify-Labs";
+          repo = "graphify";
+          tag = "v${version}";
+          inherit hash;
+        };
+        build-system = [ python3.pkgs.setuptools ];
+        # The declared bounds drift from nixpkgs for five grammars, not the
+        # three upstream relaxes: fortran, groovy and kotlin, plus lua and zig.
+        pythonRelaxDeps = [
+          "tree-sitter-fortran"
+          "tree-sitter-groovy"
+          "tree-sitter-kotlin"
+          "tree-sitter-lua"
+          "tree-sitter-zig"
+        ];
+        # Upstream declares setuptools>=83.0.0 in build-system.requires and
+        # nixpkgs has 80.10.1, so pypa/build refuses the wheel without this.
+        pypaBuildFlags = [ "--skip-dependency-check" ];
+        dependencies =
+          with python3.pkgs;
+          [
+            networkx
+            numpy
+            rapidfuzz
+            pyyaml
+            tree-sitter
+          ]
+          ++ (with python3.pkgs.tree-sitter-grammars; [
+            # Every grammar this version declares except tree-sitter-objc,
+            # which is not in nixpkgs. Keep in sync with the pinned version.
+            tree-sitter-bash
+            tree-sitter-c
+            tree-sitter-c-sharp
+            tree-sitter-cpp
+            tree-sitter-elixir
+            tree-sitter-fortran
+            tree-sitter-go
+            tree-sitter-groovy
+            tree-sitter-java
+            tree-sitter-javascript
+            tree-sitter-json
+            tree-sitter-julia
+            tree-sitter-kotlin
+            tree-sitter-lua
+            tree-sitter-php
+            tree-sitter-powershell
+            tree-sitter-python
+            tree-sitter-ruby
+            tree-sitter-rust
+            tree-sitter-scala
+            tree-sitter-swift
+            tree-sitter-typescript
+            tree-sitter-verilog
+            tree-sitter-zig
+          ]);
+        # The distribution is `graphifyy`; the attribute and command are
+        # `graphify`, so the metadata check cannot resolve it.
+        dontCheckPythonMetadata = true;
+        dontCheckRuntimeDeps = true;
+        pythonImportsCheck = [ "graphify" ];
+      };
+      env = python3.withPackages (_: [ graphify ]);
+    in
+    # Expose only graphify's own commands. A withPackages environment also puts
+    # python3, idle, pydoc and f2py on PATH, and the crew-tools buildEnv would
+    # then hand the crew a second Python interpreter beside the pinned one.
+    stdenv.mkDerivation {
+      pname = name;
+      inherit version;
+      dontUnpack = true;
+      nativeBuildInputs = [ makeWrapper ];
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out/bin
+        for bin in ${name} ${name}-mcp; do
+          if [[ -x ${env}/bin/$bin ]]; then
+            makeWrapper ${env}/bin/$bin $out/bin/$bin
+          fi
+        done
+        runHook postInstall
+      '';
+      passthru = {
+        inherit graphify env;
+      };
+      meta = {
+        mainProgram = name;
+        platforms = systems;
+      };
+    };
 in
 {
-  inherit npmCli releaseBinary plainBinary;
+  inherit
+    npmCli
+    releaseBinary
+    plainBinary
+    pythonPackage
+    ;
 }

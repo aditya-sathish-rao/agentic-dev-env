@@ -26,6 +26,7 @@ usage: update.sh <tool> [version]
   npm tools:     gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
                  chrome-devtools-mcp
   release tools: treehouse no-mistakes
+  python tools:  graphify
 
 With no version the latest published one is used, subject to the 14-day gate.
 Review the printed lock diff afterwards, then run ./.githooks/check --all.
@@ -74,6 +75,10 @@ PY
 
 is_release_tool() {
   sed -n "/^    $tool = {/,/^    };/p" "$PINS" | grep -q "^      hash = {"
+}
+
+is_python_tool() {
+  sed -n "/^  python = {/,/^  };/p" "$PINS" | grep -q "^    $tool = {"
 }
 
 iso_to_epoch() {
@@ -169,9 +174,45 @@ update_release() {
   echo "==> $tool: $version pinned from the publisher's checksums"
 }
 
+update_python() {
+  local version="$1" work tarball hex sri published pypi
+  echo "==> $tool: resolve v$version"
+
+  published=$(gh release view "v$version" --repo "Graphify-Labs/graphify" --json publishedAt -q .publishedAt | iso_to_epoch)
+  age_gate "$tool v$version" "$published"
+
+  # The pin is the GitHub source tarball, so the hash is the same on every
+  # system. fetchFromGitHub hashes the *unpacked* tree, so --unpack is required:
+  # hashing the raw tarball gives a hash the build then rejects.
+  work=$(mktemp -d)
+  tarball="$work/src.tar.gz"
+  curl -fsSL "https://github.com/Graphify-Labs/graphify/archive/refs/tags/v$version.tar.gz" -o "$tarball"
+  sri=$(nix store prefetch-file --unpack --json "file://$tarball" | python3 -c 'import json,sys; print(json.load(sys.stdin)["hash"])')
+
+  # The PyPI sdist is a different artifact, so its bytes never match the GitHub
+  # tarball. Its presence is still worth checking: it proves the release was
+  # published to the index the version claims, not only tagged on GitHub.
+  pypi=$(curl -fsSL "https://pypi.org/pypi/graphifyy/$version/json" |
+    python3 -c 'import json,sys
+d=json.load(sys.stdin)
+print(next((f["filename"] for f in d["urls"] if f["packagetype"]=="sdist"), ""))')
+  if [[ -z "$pypi" ]]; then
+    echo "==> warn: no PyPI sdist for $version; the tag is not backed by a release" >&2
+  else
+    echo "==> gate: PyPI publishes $pypi for $version"
+  fi
+  rm -rf "$work"
+
+  edit_pin scalar "$tool" version "$version"
+  edit_pin scalar "$tool" hash "$sri"
+  echo "==> $tool: $version pinned from the GitHub tag"
+}
+
 if [[ -z "$version" ]]; then
   if is_release_tool; then
     version=$(gh release view --repo "kunchenguid/$tool" --json tagName -q .tagName | sed 's/^v//')
+  elif is_python_tool; then
+    version=$(gh release view --repo "Graphify-Labs/graphify" --json tagName -q .tagName | sed 's/^v//')
   else
     version=$(npm view "$tool" version --silent)
   fi
@@ -179,6 +220,8 @@ fi
 
 if is_release_tool; then
   update_release "$version"
+elif is_python_tool; then
+  update_python "$version"
 else
   update_npm "$version"
 fi

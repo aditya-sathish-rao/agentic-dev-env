@@ -1,0 +1,15 @@
+# What the code graph leaves out, and why.
+#
+# graphify has no Nix extractor. Left in, every .nix file is scanned, contributes
+# nothing to the graph, and is reported as an incomplete source on every run.
+# The Nix tree is also where most of this repo's structure lives, so the graph is
+# a map of the shell, workflow and skill layers, not of the flake.
+*.nix
+
+# Vendored skill bodies. They are third-party text, they are not this repo's
+# code, and they dominate the node count: 140 of the first graph's 264 nodes
+# were skill frontmatter and YAML.
+home/.agents/skills/
+
+# The graph's own output, so a re-extract never reads its previous run.
+graphify-out/

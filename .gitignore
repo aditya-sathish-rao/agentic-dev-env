@@ -14,3 +14,7 @@ home/.config/herdr/*
 # It is imported by absolute path (nix/personal.nix), so being untracked is fine.
 # Anchored to the root: nix/personal.nix is the tracked loader and must stay visible.
 /personal.nix
+
+# graphify's per-machine output: cache, build state and the local graph.
+# The graph is a local artifact here; see .graphifyignore for what it scans.
+/graphify-out/

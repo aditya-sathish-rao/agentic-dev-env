@@ -192,6 +192,26 @@ if [[ -f "$principle_index" ]]; then
   done
 fi
 
+# A vendored skill carries the version it was copied from. If that drifts from
+# the pin, the skill text and the CLI disagree and the agent follows stale
+# instructions. The stamp is written by `graphify install`, so it is the one
+# place the two versions are comparable.
+graphify_stamp=home/.agents/skills/graphify/.graphify_version
+if [[ -f "$graphify_stamp" ]]; then
+  vendored=$(tr -d '[:space:]' <"$graphify_stamp")
+  pinned=$(sed -n '/^  python = {/,/^  };/p' nix/crew-tools/pins.nix |
+    sed -n '/graphify = {/,/};/p' |
+    sed -n 's/.*version = "\([^"]*\)".*/\1/p')
+  if [[ -z "$pinned" ]]; then
+    echo "check: no graphify pin found in nix/crew-tools/pins.nix" >&2
+    status=1
+  elif [[ "$vendored" != "$pinned" ]]; then
+    echo "check: vendored graphify skill is $vendored but the pin is $pinned;" >&2
+    echo "       re-run 'graphify install --project --platform agents' with the pinned binary." >&2
+    status=1
+  fi
+fi
+
 if [[ "$mode" == all ]]; then
   # The rebuild refuses an identity that is not the account running it, and that
   # guard is callable without root. Prove each refusal shape here, before any

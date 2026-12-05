@@ -82,4 +82,14 @@
       };
     };
   };
+
+  # A Python CLI built from its GitHub tag. The hash is the source tarball, not a
+  # wheel, so it is one hash for every system. 0.9.114 is the newest release past
+  # the 14-day gate; bump through update.sh like the rest.
+  python = {
+    graphify = {
+      version = "0.9.114";
+      hash = "sha256-r/Kqpihae31Jt4opqzHIP3O8JEdvN6AmRqAlo68T1TY=";
+    };
+  };
 }

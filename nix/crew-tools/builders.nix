@@ -134,6 +134,32 @@ let
         platforms = systems;
       };
     };
+  # nixpkgs links each python grammar binding against its grammar's `parser`
+  # dylib, but on darwin the linker records the dependency as the literal name
+  # "parser" rather than an absolute store path: build-grammar.nix builds the
+  # dylib without a .dylib suffix, so fixDarwinDylibNames never rewrites it. All
+  # bindings then resolve against whichever grammar loaded first, so only the
+  # first language in a run works and every other one dies with "Symbol not
+  # found: _tree_sitter_<lang>". A per-package check cannot see it, because it
+  # only reproduces when two grammars are imported in one process. Point each
+  # binding at its own grammar, which the package's __init__.py already names.
+  fixGrammarDylibs =
+    drv:
+    drv.overrideAttrs (old: {
+      postFixup =
+        (old.postFixup or "")
+        + lib.optionalString stdenv.isDarwin ''
+          for init in $out/lib/python*/site-packages/tree_sitter_*/__init__.py; do
+            [[ -e "$init" ]] || continue
+            parser=$(sed -n 's/^parser = "\(.*\)"/\1/p' "$init")
+            [[ -n "$parser" ]] || continue
+            for so in "$(dirname "$init")"/_binding*.so; do
+              install_name_tool -change parser "$parser" "$so"
+            done
+          done
+        '';
+    });
+
   # A Python CLI built from its GitHub tag. graphify is the only one, and it is
   # not in the pinned nixpkgs, so it is pinned here like the rest of the crew
   # tooling (ADR-0009).
@@ -184,34 +210,34 @@ let
             pyyaml
             tree-sitter
           ]
-          ++ (with python3.pkgs.tree-sitter-grammars; [
+          ++ lib.map (g: fixGrammarDylibs python3.pkgs.tree-sitter-grammars.${g}) [
             # Every grammar this version declares except tree-sitter-objc,
             # which is not in nixpkgs. Keep in sync with the pinned version.
-            tree-sitter-bash
-            tree-sitter-c
-            tree-sitter-c-sharp
-            tree-sitter-cpp
-            tree-sitter-elixir
-            tree-sitter-fortran
-            tree-sitter-go
-            tree-sitter-groovy
-            tree-sitter-java
-            tree-sitter-javascript
-            tree-sitter-json
-            tree-sitter-julia
-            tree-sitter-kotlin
-            tree-sitter-lua
-            tree-sitter-php
-            tree-sitter-powershell
-            tree-sitter-python
-            tree-sitter-ruby
-            tree-sitter-rust
-            tree-sitter-scala
-            tree-sitter-swift
-            tree-sitter-typescript
-            tree-sitter-verilog
-            tree-sitter-zig
-          ]);
+            "tree-sitter-bash"
+            "tree-sitter-c"
+            "tree-sitter-c-sharp"
+            "tree-sitter-cpp"
+            "tree-sitter-elixir"
+            "tree-sitter-fortran"
+            "tree-sitter-go"
+            "tree-sitter-groovy"
+            "tree-sitter-java"
+            "tree-sitter-javascript"
+            "tree-sitter-json"
+            "tree-sitter-julia"
+            "tree-sitter-kotlin"
+            "tree-sitter-lua"
+            "tree-sitter-php"
+            "tree-sitter-powershell"
+            "tree-sitter-python"
+            "tree-sitter-ruby"
+            "tree-sitter-rust"
+            "tree-sitter-scala"
+            "tree-sitter-swift"
+            "tree-sitter-typescript"
+            "tree-sitter-verilog"
+            "tree-sitter-zig"
+          ];
         # The distribution is `graphifyy`; the attribute and command are
         # `graphify`, so the metadata check cannot resolve it.
         dontCheckPythonMetadata = true;

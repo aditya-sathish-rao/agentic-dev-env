@@ -68,7 +68,12 @@ graphify`. A `withPackages` environment carries a `PYTHONPATH` that survives the
   `dontCheckPythonMetadata`, because the distribution is `graphifyy` while the attribute and
   command are `graphify`.
 - `tree-sitter-objc` is not in nixpkgs, so it is dropped from the grammar list. Every other
-  grammar the version declares is present.
+  grammar the version declares is present, and every one of them is now patched after build:
+  nixpkgs' python grammar bindings record their `parser` dependency as the bare name `"parser"`,
+  so on darwin every binding resolves against whichever grammar loaded first and all but that
+  one fail with `Symbol not found: _tree_sitter_<lang>`. It only reproduces with two grammars in
+  one process, which is why a per-package check cannot catch it; `fixGrammarDylibs` in
+  `builders.nix` points each binding at its own grammar.
 - The `aarch64-linux` build is proved by a new `ubuntu-24.04-arm` job in `crew-tools.yml`, not
   locally: the repo declares no `nix.linux-builder` and `extra-platforms` is empty, and enabling
   Determinate Nix's builder would add a second builder mechanism beside nix-darwin's.

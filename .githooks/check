@@ -218,6 +218,10 @@ if [[ "$mode" == all ]]; then
   # configuration is evaluated.
   "$root/tests/identity.test.sh"
 
+  # The pi wrapper expands a secret name read from a file, so prove here that a
+  # malformed name is refused before it can be expanded.
+  "$root/tests/pi-key-name.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
     # shellcheck source=/dev/null
     source "$root/identity-guard.sh"

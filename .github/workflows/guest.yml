@@ -1,0 +1,28 @@
+name: guest
+
+# The guest's home is evaluated for aarch64-linux but built only inside the VM, so
+# a Linux-only break - a pin whose Linux artifact no longer resolves, herdr for
+# example - reaches nobody until the guest itself fails. This job builds the guest's
+# activation package on the system it actually runs on, on every pull request.
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guest:
+    # The guest is aarch64-linux. The macOS runner can evaluate this configuration
+    # but has no Linux builder, so the build itself has to run on Linux arm64.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Build the guest activation package
+        # Deliberately pure. The guest's modules read no environment and do not
+        # import identity.nix, so `--impure` would only let the runner's own state
+        # stand in for a pin that no longer builds on Linux.
+        run: nix build --no-link '.#homeConfigurations."agent@aarch64-linux".activationPackage'

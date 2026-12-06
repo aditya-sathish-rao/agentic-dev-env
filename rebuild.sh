@@ -170,10 +170,21 @@ fi
 # Build as the user who owns the clone, then escalate only for activation. Root
 # cannot evaluate a git flake owned by another user (libgit2: "repository path is
 # not owned by current user"), which is exactly what a fresh clone is.
+#
+# No out-link: one in $HOME is user-writable, so another process running as the
+# same user could repoint it between the check below and the root-only activation.
+# Capture the built store path once, validate it, and hand that exact string to
+# root, which activates through the root-owned system profile rather than $HOME.
 echo "==> build: $DIR#darwinConfigurations.$HOST.system"
-SYSTEM="$HOME_DIR/.agentic-dev-env-system"
-"$NIX" build --impure "$DIR#darwinConfigurations.$HOST.system" --out-link "$SYSTEM"
+SYSTEM=$(
+  "$NIX" build --impure --no-link --print-out-paths \
+    "$DIR#darwinConfigurations.$HOST.system"
+)
+if [[ ! $SYSTEM =~ ^/nix/store/[^[:space:]]+$ ]]; then
+  echo "==> build: unexpected output '$SYSTEM'; expected one /nix/store path." >&2
+  exit 1
+fi
 
 echo "==> activate: $SYSTEM"
 sudo -H "${NIX%/*}/nix-env" --profile /nix/var/nix/profiles/system --set "$SYSTEM"
-exec sudo -H "$SYSTEM/activate"
+exec sudo -H /nix/var/nix/profiles/system/activate

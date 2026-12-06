@@ -9,8 +9,36 @@
 # sees tracked files, and personal.nix is deliberately untracked. rebuild.sh and
 # .githooks/check export AGENTIC_DEV_ENV_PERSONAL for that reason. When it is
 # absent the generic defaults below apply, so a fresh clone still evaluates.
+#
+# The merged value also carries `_placeholders`: the dotted attribute paths that
+# still hold one of the generic defaults below, so a partial file that leaves the
+# provider, the model, the key secret, the App id or the upstream unset is visible
+# instead of silent. It only reports them; nothing here fails on them.
 let
   path = builtins.getEnv "AGENTIC_DEV_ENV_PERSONAL";
+
+  # Substrings that only a placeholder contains. A real value that happens to
+  # contain one of them is reported too, which is the safe direction to be wrong.
+  # lib.hasInfix is not a builtin and this file evaluates with a bare `nix eval`,
+  # so the substring scan is written out.
+  hasInfix =
+    needle: haystack:
+    let
+      needleLength = builtins.stringLength needle;
+      last = builtins.stringLength haystack - needleLength;
+    in
+    last >= 0
+    && builtins.any (i: builtins.substring i needleLength haystack == needle) (
+      builtins.genList (i: i) (last + 1)
+    );
+
+  placeholderMarkers = [
+    "<provider>"
+    "<model>"
+    "<app-id>"
+    "MODEL_API_KEY"
+    "api.example.com"
+  ];
 
   defaults = {
     model = {
@@ -45,5 +73,30 @@ let
       else
         value
     ) over;
+
+  merged = merge defaults (if path != "" && builtins.pathExists path then import path else { });
+
+  # Every string leaf, as `{ path = "model.provider"; value = "..."; }`, where the
+  # path is the dotted attribute path a person would edit. Attrsets recurse;
+  # anything that is not a string in the end is skipped rather than guessed at.
+  leaves =
+    prefix: value:
+    if builtins.isAttrs value then
+      builtins.concatLists (
+        builtins.map (name: leaves (prefix ++ [ name ]) value.${name}) (builtins.attrNames value)
+      )
+    else if builtins.isString value then
+      [
+        {
+          path = builtins.concatStringsSep "." prefix;
+          inherit value;
+        }
+      ]
+    else
+      [ ];
+
+  placeholders = builtins.filter (
+    leaf: builtins.any (marker: hasInfix marker leaf.value) placeholderMarkers
+  ) (leaves [ ] merged);
 in
-merge defaults (if path != "" && builtins.pathExists path then import path else { })
+merged // { _placeholders = map (leaf: leaf.path) placeholders; }

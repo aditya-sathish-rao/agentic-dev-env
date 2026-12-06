@@ -192,6 +192,26 @@ if [[ -f "$principle_index" ]]; then
   done
 fi
 
+# A vendored skill carries the version it was copied from. If that drifts from
+# the pin, the skill text and the CLI disagree and the agent follows stale
+# instructions. The stamp is written by `graphify install`, so it is the one
+# place the two versions are comparable.
+graphify_stamp=home/.agents/skills/graphify/.graphify_version
+if [[ -f "$graphify_stamp" ]]; then
+  vendored=$(tr -d '[:space:]' <"$graphify_stamp")
+  pinned=$(sed -n '/^  python = {/,/^  };/p' nix/crew-tools/pins.nix |
+    sed -n '/graphify = {/,/};/p' |
+    sed -n 's/.*version = "\([^"]*\)".*/\1/p')
+  if [[ -z "$pinned" ]]; then
+    echo "check: no graphify pin found in nix/crew-tools/pins.nix" >&2
+    status=1
+  elif [[ "$vendored" != "$pinned" ]]; then
+    echo "check: vendored graphify skill is $vendored but the pin is $pinned;" >&2
+    echo "       re-run 'graphify install --project --platform agents' with the pinned binary." >&2
+    status=1
+  fi
+fi
+
 if [[ "$mode" == all ]]; then
   # The rebuild refuses an identity that is not the account running it, and that
   # guard is callable without root. Prove each refusal shape here, before any
@@ -242,6 +262,15 @@ if [[ "$mode" == all ]]; then
     if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
       ".#checks.aarch64-darwin.crew-targets" >/dev/null; then
       echo "check: crew.targets does not match the placement in docs/host-split-plan.md." >&2
+      exit 1
+    fi
+    # graphify's grammar bindings each name their parser dependency as the bare
+    # string "parser" until fixGrammarDylibs rewrites them, so every binding
+    # resolves against whichever grammar loaded first. It only reproduces with two
+    # grammars in one process, which a build-only gate cannot see. See ADR-0013.
+    if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
+      ".#checks.aarch64-darwin.graphify-grammars-load" >/dev/null; then
+      echo "check: graphify's tree-sitter bindings do not all load; see fixGrammarDylibs." >&2
       exit 1
     fi
   else

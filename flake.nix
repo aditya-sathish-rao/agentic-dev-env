@@ -327,6 +327,29 @@
                 exit 1
               ''
           );
+
+          # nixpkgs' darwin grammar bindings each name their parser dependency as
+          # the bare string "parser" until fixGrammarDylibs rewrites them, so every
+          # binding resolves against whichever grammar loaded first. It only shows
+          # with two grammars in one process, which a build-only gate cannot see:
+          # this imports four. See ADR-0013.
+          graphify-grammars-load =
+            systemPkgs.runCommand "agentic-dev-env-graphify-grammars-load"
+              {
+                nativeBuildInputs = [
+                  (import ./nix/crew-tools/default.nix { pkgs = systemPkgs; }).graphify.env
+                ];
+              }
+              ''
+                python3 - <<'PY'
+                from importlib.metadata import version
+                import tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust
+                for mod in (tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust):
+                    assert mod.language() is not None, mod.__name__
+                print("graphifyy", version("graphifyy"))
+                PY
+                mkdir -p $out
+              '';
         }
       );
     };

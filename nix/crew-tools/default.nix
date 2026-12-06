@@ -7,8 +7,10 @@ let
       lib
       stdenv
       fetchurl
+      fetchFromGitHub
       buildNpmPackage
       nodejs_24
+      python3
       makeWrapper
       ;
   };
@@ -22,5 +24,9 @@ let
   plainPackages = builtins.mapAttrs (
     name: pin: builders.plainBinary ({ inherit name; } // pin)
   ) pins.plain;
+
+  pythonPackages = builtins.mapAttrs (
+    name: pin: builders.pythonPackage ({ inherit name; } // pin)
+  ) pins.python;
 in
-npmPackages // releasePackages // plainPackages
+npmPackages // releasePackages // plainPackages // pythonPackages

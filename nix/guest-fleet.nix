@@ -122,4 +122,9 @@ in
       mate = "(cd ~/firstmate && env FM_BACKEND=herdr pi)";
     };
   };
+
+  # The guest does not link home/.agents/skills as a whole, so the graphify skill
+  # is linked on its own. The binary arrives through `extraPackages` in flake.nix
+  # with no edit here.
+  home.file.".agents/skills/graphify".source = ../home/.agents/skills/graphify;
 }

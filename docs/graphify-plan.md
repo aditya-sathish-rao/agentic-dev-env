@@ -1,6 +1,9 @@
 # Graphify in the crew workflow
 
-Status: Proposed. Nothing here is implemented yet.
+Status: Superseded by [ADR-0013](adr/0013-graphify-is-a-crew-tool.md), which is accepted and
+implemented. This file is kept as the working notes behind that decision; where it disagrees
+with the ADR, the ADR wins. In particular the graph is **not** committed here: `graphify-out/`
+is gitignored, and `graphify-mcp` **is** shipped.
 
 Packaging, CLI behaviour and the skill install were re-verified against **graphifyy 0.9.114**
 on 2026-12-04 by building the derivation in this repo's pinned nixpkgs and running it. Sections
@@ -189,12 +192,10 @@ against 0.9.114 on this machine rather than trusted:
   ignored silently.** `graphify extract . --code-only --bogus-flag` exits 0. A pipeline that
   believes it disabled visualization keeps rendering `graph.html`. Use
   `cluster-only --no-viz --no-label`, which does exist, or `GRAPHIFY_VIZ_NODE_LIMIT`.
-- **Do not gitignore `graphify-out/`.** That advice assumes a graph is rebuilt locally and would
-  churn the diff. Committing `graph.json` and `GRAPH_REPORT.md` is the project's convention in
-  the sibling `crew-sandbox` repo, and it is what makes a fresh `treehouse` worktree arrive
-  already able to answer questions. Committing also retires two other concerns outright: no
-  copy or symlink step per worktree, and a `git clean -ffdq` in `fm-teardown.sh` cannot delete
-  tracked files.
+- ~~**Do not gitignore `graphify-out/`.**~~ **Reversed in ADR-0013.** The graph is a per-machine
+  artifact here and `graphify-out/` is gitignored; the sibling `crew-sandbox` repo's convention of
+  committing `graph.json` was not adopted. A fresh `treehouse` worktree therefore starts with no
+  graph, which the read-only rule accepts: only a human on the main branch builds one.
 
 Two of the six risks are real here and are handled below: staleness, and concurrent writes.
 The cost and privacy split is already answered by `--code-only` on every path.
@@ -383,8 +384,9 @@ already ships. **Prove it in CI instead**, which is where the rest of the pins a
 
 ## Not doing
 
-- No Graphify Cloud, no hosted MCP server, no `graphify-mcp`: the guest cannot reach them and
-  the local CLI already answers the questions the crew asks.
+- No Graphify Cloud and no hosted MCP server: the guest cannot reach them and the local CLI
+  already answers the questions the crew asks. The local `graphify-mcp` is shipped anyway
+  (ADR-0013), because it is a binary on `PATH` with no network dependency, not a hosted service.
 - No `graphify hook install`, no `pi` guard, no strict mode for the reasons in Traps.
 - No file watcher. `graphify watch .` needs the `watch` extra, runs a process per project, and
   the read-only rule already puts one human writer in charge, so the merge is the refresh point.

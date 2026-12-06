@@ -1,5 +1,6 @@
-# Two builders cover all eight artifacts. The npm tarballs ship dist/, so no
-# build script runs; the release archives contain one static Go binary each.
+# Four builders cover all ten artifacts: npmCli, releaseBinary, plainBinary and
+# pythonPackage. The npm tarballs ship dist/, so no build script runs; the
+# release archives contain one static Go binary each.
 {
   lib,
   stdenv,

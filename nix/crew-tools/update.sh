@@ -7,10 +7,12 @@
 #   ./nix/crew-tools/update.sh treehouse       # latest, subject to the gates
 #
 # Gates, in order: the version must be at least 14 days old, the bytes are
-# cross-checked against the publisher's own checksums, npm dependencies are
-# signature audited, and the lock diff is printed for review. A hash proves the
-# bytes did not change; it cannot prove who wrote them, which is what the gates
-# are for.
+# cross-checked against the publisher's own checksums where the publisher ships
+# one (npm tarballs and release archives; a python tool pinned from its GitHub
+# tag has no checksums.txt, so its tag is checked against the PyPI index
+# instead), npm dependencies are signature audited, and the lock diff is printed
+# for review. A hash proves the bytes did not change; it cannot prove who wrote
+# them, which is what the gates are for.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

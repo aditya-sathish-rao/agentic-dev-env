@@ -264,6 +264,15 @@ if [[ "$mode" == all ]]; then
       echo "check: crew.targets does not match the placement in docs/host-split-plan.md." >&2
       exit 1
     fi
+    # graphify's grammar bindings each name their parser dependency as the bare
+    # string "parser" until fixGrammarDylibs rewrites them, so every binding
+    # resolves against whichever grammar loaded first. It only reproduces with two
+    # grammars in one process, which a build-only gate cannot see. See ADR-0013.
+    if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
+      ".#checks.aarch64-darwin.graphify-grammars-load" >/dev/null; then
+      echo "check: graphify's tree-sitter bindings do not all load; see fixGrammarDylibs." >&2
+      exit 1
+    fi
   else
     echo "check: nix not found; skipping the configuration evaluation." >&2
   fi

@@ -30,6 +30,10 @@ concurrency:
 jobs:
   build:
     runs-on: macos-latest
+    # graphify compiles from source and pulls ~24 tree-sitter grammars that are
+    # not on the binary cache, so a cold run needs more than the 15-minute job
+    # default. The Linux twin is cached and finishes in under a minute.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v30

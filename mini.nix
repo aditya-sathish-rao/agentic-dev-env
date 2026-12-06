@@ -44,7 +44,7 @@
     # with key-only ssh and no key, which is the assertion that catches a machine
     # nobody could sign in to.
     sshKeys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITZVYpqPXZoxOLQ/7KgHPB5JDYmvc3/TYNDjkYejO5R aditya.sathish.rao1@gmail.com"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIITZVYpqPXZoxOLQ/7KgHPB5JDYmvc3/TYNDjkYejO5R operator@laptop"
     ];
 
     # Sign in on the machine's own screen at every start, so the crew-sandbox proxy

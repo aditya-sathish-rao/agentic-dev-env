@@ -58,18 +58,24 @@ in
     enable = true;
     user = identity.username;
     autoMigrate = true;
-    # Homebrew lives in the nix store, but taps stay mutable: `autoUpdate` and any
-    # manual `brew` write need a writable tap directory, which a store symlink
-    # (mutableTaps = false) cannot offer.
-    mutableTaps = true;
+    # Taps are store symlinks instead of writable directories, so the tap on disk
+    # is exactly the source tree flake.lock pins: `brew` cannot refresh it,
+    # re-clone it over itself, or un-tap it. This also makes the `brew` wrapper
+    # nix-homebrew generates export HOMEBREW_NO_AUTO_UPDATE=1 for every caller,
+    # activation included, so nothing reaches the network to replace pinned taps.
+    mutableTaps = false;
     taps = {
-      "automic-vault/isotopes" = automic-vault-tap-src;
+      # The key is the tap's directory under Library/Taps, and Homebrew looks a
+      # tap up at `Taps/<user>/homebrew-<repo>`. A key without the `homebrew-`
+      # prefix puts the pinned tree in a directory `brew` never reads, which is
+      # why an immutable tap must be declared as it is cloned.
+      "automic-vault/homebrew-isotopes" = automic-vault-tap-src;
     };
   };
 
   # Prefix setup fixes the top-level Homebrew directories, but stale nested locks
   # under var/homebrew can still belong to an earlier user. Bundle runs as
-  # homebrew.user, so restore ownership before it tries to update or install.
+  # homebrew.user, so restore ownership before it tries to install.
   system.activationScripts.setup-homebrew.text = lib.mkAfter ''
     /usr/sbin/chown -R ${lib.escapeShellArg config.homebrew.user} \
       ${lib.escapeShellArg (config.homebrew.prefix + "/var/homebrew")}
@@ -81,10 +87,14 @@ in
       # Additive, not exclusive. `zap` would delete every cask and formula this
       # file does not list, preferences included, which is wrong on a machine that
       # also holds apps this repo has no business pinning. Declared entries are
-      # still installed and upgraded; an entry REMOVED here has to be uninstalled
-      # by hand, because activation no longer prunes. See ADR-0006.
+      # still installed; an entry REMOVED here has to be uninstalled by hand,
+      # because activation no longer prunes. See ADR-0006.
       cleanup = "none";
-      autoUpdate = true;
+      # No network and no version drift: activation installs what is missing and
+      # leaves every installed version where it is. A Homebrew bump is a flake
+      # update of the tap input, its flake.lock diff reviewed, then a rebuild.
+      autoUpdate = false;
+      upgrade = false;
       extraFlags = [ "--force" ];
     };
 

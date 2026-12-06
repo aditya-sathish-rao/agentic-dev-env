@@ -40,6 +40,17 @@ key_file="$HOME/.config/agentic-dev-env/model-key-secret"
 key=''
 [[ -r $key_file ]] && IFS= read -r key <"$key_file"
 
+# The name is used as an indirect expansion, so it must be a variable name and
+# nothing else: `${!key}` with a subscript evaluates it, which turns a name such
+# as `a[$(cmd)]` into a command substitution. The accepted class is the POSIX
+# name grammar, because that is the set `av inject` can turn into an environment
+# variable and every name that reaches this wrapper today. An empty name is not
+# validated: it already means "no secret configured" and passes through.
+if [[ -n $key && ! $key =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+  printf 'pi: secret name %q in %s is not a valid environment variable name\n' "$key" "$key_file" >&2
+  exit 2
+fi
+
 if [[ -n $key && -z ${!key:-} ]] && command -v av >/dev/null 2>&1; then
   exec av inject "+$key" -- "${BASH_SOURCE[0]}" "$@"
 fi

@@ -247,32 +247,28 @@ if [[ "$mode" == all ]]; then
         exit 1
       fi
     done
-    # The host services and the guest are separate configurations, so nothing but
-    # this check stops them naming different providers. It reads the settled
-    # values: the guest's rendered pi files and the flags launchd would be given.
-    # Built rather than evaluated, so a mismatch prints the check's own message.
-    if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
-      ".#checks.aarch64-darwin.crew-sandbox-model-wiring" >/dev/null; then
-      echo "check: the host and guest disagree about the model provider; see personal.nix." >&2
-      exit 1
-    fi
-    # Which machine runs which crew target is a placement decision, and a host file
-    # that silently loses one is the drift this catches. It also proves the guest's
-    # home config still evaluates, which is what the `vm` target runs.
-    if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
-      ".#checks.aarch64-darwin.crew-targets" >/dev/null; then
-      echo "check: crew.targets does not match the placement in docs/host-split-plan.md." >&2
-      exit 1
-    fi
-    # graphify's grammar bindings each name their parser dependency as the bare
-    # string "parser" until fixGrammarDylibs rewrites them, so every binding
-    # resolves against whichever grammar loaded first. It only reproduces with two
-    # grammars in one process, which a build-only gate cannot see. See ADR-0013.
-    if ! nix --extra-experimental-features 'nix-command flakes' build --impure --no-link \
-      ".#checks.aarch64-darwin.graphify-grammars-load" >/dev/null; then
-      echo "check: graphify's tree-sitter bindings do not all load; see fixGrammarDylibs." >&2
-      exit 1
-    fi
+    # Every check the flake defines, on every system it defines one for. The list
+    # comes from the flake rather than from a hand-written one here, so a check
+    # added to flake.nix is built without editing this hook; a system that defines
+    # no checks contributes no line. Built rather than evaluated, so a failing
+    # check exits with its own message instead of an evaluation error.
+    flake=(nix --extra-experimental-features 'nix-command flakes')
+    attr_names() {
+      "${flake[@]}" eval --impure --raw "$1" \
+        --apply 'set: builtins.concatStringsSep "\n" (builtins.attrNames set)'
+    }
+    systems=$(attr_names .#checks)
+    while IFS= read -r system; do
+      [[ -n "$system" ]] || continue
+      checks=$(attr_names ".#checks.$system")
+      while IFS= read -r check; do
+        [[ -n "$check" ]] || continue
+        if ! "${flake[@]}" build --impure --no-link ".#checks.$system.$check" >/dev/null; then
+          echo "check: the flake check $system.$check failed; see its message above." >&2
+          exit 1
+        fi
+      done <<<"$checks"
+    done <<<"$systems"
   else
     echo "check: nix not found; skipping the configuration evaluation." >&2
   fi

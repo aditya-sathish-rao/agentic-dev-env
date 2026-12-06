@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Actions are pinned by commit SHA with the release in a trailing comment, so a
+  # Dependabot update rewrites both the SHA and that comment.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

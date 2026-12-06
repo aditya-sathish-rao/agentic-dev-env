@@ -12,19 +12,20 @@ Task format: **Files** touched, **Size** (S under 1 hour, M half a day), **Depen
 Tasks in the same wave touch different files and can run at the same time. A few tasks touch
 the same file; those are chained and marked **same file**.
 
-| Wave | Tasks | Notes |
-| ---- | ----- | ----- |
-| 0 | D1, D2, D3 | Decisions. 30 minutes total. They unblock Wave 2. |
-| 1 | A1, A7, A8, B3a, B5, B7, X1, X2, X3, E1, E2, E3, C1, M7, M8, M11 | Disjoint files. Start all at once. |
-| 2 | A2, A3, B1, B2, B3b, B4, B8, A4, A5, A6, X4 | Chains: `rebuild.sh` is A1 then A2 then A3 then B3b. `home.nix` is B1 then A4. `crew-sandbox.nix` is B2 then B6. |
-| 3 | B6, B9, C2, C3, C4, C5, C6 | Needs the mini. Do in order C2, C3, C4, C5, C6. B6 and B9 can run beside them. |
-| 4 | M1, M2, M3a to M3d, M4, M5, M6, M9, M10, M12, M13, M14 | Restructuring. Start only when Waves 1 to 3 are merged, so moves do not conflict with fixes. |
+| Wave | Tasks                                                            | Notes                                                                                                            |
+| ---- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 0    | D1, D2, D3                                                       | Decisions. 30 minutes total. They unblock Wave 2.                                                                |
+| 1    | A1, A7, A8, B3a, B5, B7, X1, X2, X3, E1, E2, E3, C1, M7, M8, M11 | Disjoint files. Start all at once.                                                                               |
+| 2    | A2, A3, B1, B2, B3b, B4, B8, A4, A5, A6, X4                      | Chains: `rebuild.sh` is A1 then A2 then A3 then B3b. `home.nix` is B1 then A4. `crew-sandbox.nix` is B2 then B6. |
+| 3    | B6, B9, C2, C3, C4, C5, C6                                       | Needs the mini. Do in order C2, C3, C4, C5, C6. B6 and B9 can run beside them.                                   |
+| 4    | M1, M2, M3a to M3d, M4, M5, M6, M9, M10, M12, M13, M14           | Restructuring. Start only when Waves 1 to 3 are merged, so moves do not conflict with fixes.                     |
 
 ---
 
 ## Decisions (Wave 0)
 
 ### D1: Decide the fate of the `user` target
+
 - **Files:** none (writes a decision into the ADR from M8)
 - **Size:** S
 - **Context:** `crew-user.nix` and `crew-home.nix` are not imported by any host, but
@@ -35,6 +36,7 @@ the same file; those are chained and marked **same file**.
 - **Done when:** one line in the decision log says (a) or (b). B2 then executes it.
 
 ### D2: Decide where per-host personal values live
+
 - **Files:** none
 - **Size:** S
 - **Options:**
@@ -46,6 +48,7 @@ the same file; those are chained and marked **same file**.
 - **Done when:** the choice is written down. B4 follows it.
 
 ### D3: Write the trust policy for the mini's host lane
+
 - **Files:** none (feeds A5 and A6)
 - **Size:** S
 - **Content to decide:** host crewmates on the mini are trusted; the mini holds no personal
@@ -58,6 +61,7 @@ the same file; those are chained and marked **same file**.
 ## A. Host-trust and activation hardening
 
 ### A1: Make activation race-free
+
 - **Files:** `rebuild.sh` (lines ~161 to 166)
 - **Size:** S
 - **Depends on:** none. **Same file:** A2, A3, B3b
@@ -76,6 +80,7 @@ exec sudo -H /nix/var/nix/profiles/system/activate   # root-owned profile, not ~
 ```
 
 ### A2: Refuse to rebuild from a dirty or unreviewed checkout
+
 - **Files:** `rebuild.sh`
 - **Size:** S
 - **Depends on:** A1. **Same file:** A3, B3b
@@ -95,6 +100,7 @@ require_reviewed_checkout() {
 ```
 
 ### A3: Record the last activated commit and show the diff
+
 - **Files:** `rebuild.sh`
 - **Size:** S
 - **Depends on:** A2. **Same file:** B3b
@@ -112,6 +118,7 @@ git -C "$DIR" rev-parse HEAD | sudo tee "$STATE" >/dev/null
 ```
 
 ### A4: Store links instead of live links on the mini
+
 - **Files:** `home.nix` (link table near line 179), new option in `crew-targets.nix`
 - **Size:** M
 - **Depends on:** B1. **Same file:** B1
@@ -132,6 +139,7 @@ mkLink = source:
 ```
 
 ### A5: Supersede ADR-0003 (writable Homebrew prefix)
+
 - **Files:** `docs/adr/0003-accepted-homebrew-writable-risk.md`, new ADR
 - **Size:** S
 - **Depends on:** D3, M8
@@ -140,6 +148,7 @@ mkLink = source:
   `gh` binary can be replaced).
 
 ### A6: Scope the mini's credentials
+
 - **Files:** none in code; checklist in `docs/guides/mini-credentials.md`
 - **Size:** S (manual)
 - **Depends on:** D3
@@ -153,6 +162,7 @@ mkLink = source:
 ```
 
 ### A7: Validate the key name in the `pi` wrapper
+
 - **Files:** `home/.local/bin/pi`
 - **Size:** S
 - **Problem:** the wrapper reads a secret name from a file and uses `${!key}`. A name such as
@@ -165,6 +175,7 @@ mkLink = source:
 ```
 
 ### A8: Remove your email from the published SSH key comment
+
 - **Files:** `mini.nix` (line 47)
 - **Size:** S
 - **Done when:** the key comment is a neutral label (for example `operator@laptop`). The key
@@ -175,6 +186,7 @@ mkLink = source:
 ## B. Correctness gaps
 
 ### B1: Gate the home config on `crew.targets`
+
 - **Files:** `home-manager.nix`, `home.nix`
 - **Size:** M
 - **Same file:** A4
@@ -197,6 +209,7 @@ launchd.agents = lib.optionalAttrs runsHost { "com.kunchenguid.no-mistakes.daemo
 ```
 
 ### B2: Execute decision D1
+
 - **Files:** (a) `crew-user.nix`, `crew-home.nix`, `crew-targets.nix`, `crew-sandbox.nix`,
   `flake.nix`, `README.md`, `docs/host-split-plan.md`; or (b) `crew-targets.nix`
 - **Size:** M
@@ -212,6 +225,7 @@ imports = lib.optional (elem "user" config.crew.targets) ./crew-user.nix;
 ```
 
 ### B3a: Placeholder detection in the personal loader
+
 - **Files:** `nix/personal.nix`
 - **Size:** S
 - **Problem:** a partial `personal.nix` silently keeps `<provider>`, `MODEL_API_KEY`,
@@ -228,6 +242,7 @@ in merged // { _placeholders = map (l: l.path) bad; }
 ```
 
 ### B3b: Fail the rebuild on placeholders
+
 - **Files:** `rebuild.sh`
 - **Size:** S
 - **Depends on:** B3a, A3. **Same file:** rebuild chain
@@ -241,6 +256,7 @@ bad=$(nix eval --impure --json --expr "(import $DIR/nix/personal.nix)._placehold
 ```
 
 ### B4: Per-host personal overlay
+
 - **Files:** `nix/personal.nix`, `rebuild.sh`, `.gitignore`, `personal.nix.example`
 - **Size:** S
 - **Depends on:** D2, B3a
@@ -254,6 +270,7 @@ merged = foldl' merge defaults (map importIfExists files);
 ```
 
 ### B5: Stop Homebrew from bypassing the lock
+
 - **Files:** `configuration.nix` (lines ~64, ~87)
 - **Size:** S
 - **Problem:** the tap is a locked flake input, but `mutableTaps = true` and
@@ -269,6 +286,7 @@ homebrew.onActivation = { autoUpdate = false; upgrade = false; cleanup = "none";
 ```
 
 ### B6: Broker policy from `personal.nix`
+
 - **Files:** `crew-sandbox.nix`, `personal.nix.example`, `flake.nix` (model-wiring check)
 - **Size:** M
 - **Depends on:** B2 (**same file:** `crew-sandbox.nix`)
@@ -287,6 +305,7 @@ broker = {
 ```
 
 ### B7: Remove the duplicate guest model files
+
 - **Files:** `nix/guest-fleet.nix`
 - **Size:** S
 - **Problem:** `guest-fleet.nix` and `guest-pi.nix` both define `.pi/agent/models.json` and
@@ -294,6 +313,7 @@ broker = {
 - **Done when:** only `guest-pi.nix` defines them and the model-wiring check still passes.
 
 ### B8: Verify firstmate self-update is really off in the guest
+
 - **Files:** `nix/guest-fleet.nix`
 - **Size:** S
 - **Problem:** the module removes `origin` but adds an `upstream` remote; it is unverified
@@ -309,6 +329,7 @@ git -C ~/firstmate remote -v
 ```
 
 ### B9: GitHub App scope and branch protection
+
 - **Files:** none (applied with `gh api`); ruleset JSON ships in crew-sandbox at
   `verify/gates/broker-ruleset.json`
 - **Size:** S (manual)
@@ -325,6 +346,7 @@ gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset
 ## C. Verification on the mini (needs the hardware)
 
 ### C1: One health command for the mini
+
 - **Files:** new `scripts/verify-mini.sh`
 - **Size:** M
 - **Depends on:** none (Wave 1)
@@ -344,6 +366,7 @@ check "services not erroring" '! grep -qi "approval required" ~/Library/Logs/cre
 ```
 
 ### C2: Reboot and unattended-vault test
+
 - **Depends on:** C1, and the vault secrets saved (A6). **Order:** first in Wave 3.
 - **Done when:** after a real reboot with no display and nobody logging in, `verify-mini.sh`
   passes within a few minutes, including that the gateway has its key and the broker has its
@@ -357,18 +380,21 @@ check "services not erroring" '! grep -qi "approval required" ~/Library/Logs/cre
 ```
 
 ### C3: Tailscale join, ACL and key-only SSH
+
 - **Depends on:** C1
 - **Done when:** the mini is joined with a tagged, least-privilege identity; the tailnet ACL lets
   you reach it but not the reverse; SSH password auth stays off after a reboot; the steps are
   in `docs/guides/mini-bringup.md`.
 
 ### C4: Power-cut and break-glass recovery
+
 - **Depends on:** C2, C3
 - **Done when:** cutting power with the screen disconnected, then restoring it, brings the mini
   back to a passing `verify-mini.sh`; and a documented break-glass path (Screen Sharing or
   another route that does not depend on the VM) was used once.
 
 ### C5: Run the crew-sandbox gates against a guest built from this flake
+
 - **Depends on:** X4 (pin updated), A6
 - **Done when:** the output of `check all` is saved under `docs/evidence/` with the date and
   the flake revision.
@@ -382,6 +408,7 @@ nix run .#crew-sandbox -- check all \
 ```
 
 ### C6: Egress allowlist for the real workload
+
 - **Depends on:** C5
 - **Done when:** the allowlist contains exactly the hosts your projects need (package
   registries, git hosts, the model upstream), each with a one-line reason, and nothing broader
@@ -399,6 +426,7 @@ grep -i deny ~/Library/Logs/crew-sandbox/proxy*.log | awk '{print $NF}' | sort |
 I did not receive a new crew-sandbox zip, so first check each item at commit `4137d87`.
 
 ### X1: Broker must survive malformed requests
+
 - **Files:** `internal/broker/broker.mjs`
 - **Size:** S
 - **Check first:** is there a try/catch around `new URL(request.url, ...)` and around
@@ -409,10 +437,18 @@ I did not receive a new crew-sandbox zip, so first check each item at commit `41
 
 ```js
 // pseudo
-let route; try { route = new URL(request.url, "http://broker"); }
-catch { return send(response, 400, "bad url"); }
-let task; try { task = decodeURIComponent(match[1]); }
-catch { return send(response, 400, "bad task"); }
+let route;
+try {
+  route = new URL(request.url, "http://broker");
+} catch {
+  return send(response, 400, "bad url");
+}
+let task;
+try {
+  task = decodeURIComponent(match[1]);
+} catch {
+  return send(response, 400, "bad task");
+}
 
 process.on("unhandledRejection", async (err) => {
   log(err);
@@ -423,6 +459,7 @@ process.on("unhandledRejection", async (err) => {
 ```
 
 ### X2: Workspace roots as an allowlist
+
 - **Files:** `cmd/crew-sandbox/main.go` (`checkWorkspace`), `nix/modules/darwin.nix` (option)
 - **Size:** M
 - **Problem:** the check is a denylist, so `~/.config`, `~/.gnupg`, `~/.kube` and `~/Library`
@@ -439,6 +476,7 @@ if !anyWithin(resolved, roots) { return fmt.Errorf("%s is outside the allowed ro
 ```
 
 ### X3: Cancelling `run` must not orphan the guest process
+
 - **Files:** `internal/lima/lima.go`, test
 - **Size:** M
 - **Check first:** with `--tty=false`, killing `limactl` may leave the guest command running.
@@ -453,6 +491,7 @@ crew-sandbox run -- pgrep sleep   # must print nothing
 ```
 
 ### X4: Bump the pin in this repo
+
 - **Files:** `flake.nix`, `flake.lock`
 - **Size:** S
 - **Depends on:** X1, X2, X3 merged and tagged
@@ -463,6 +502,7 @@ crew-sandbox run -- pgrep sleep   # must print nothing
 ## E. CI
 
 ### E1: Run every flake check
+
 - **Files:** `.githooks/check` (lines ~200 to 227)
 - **Size:** S
 - **Problem:** the `--all` section builds two named checks. A new check is silently skipped.
@@ -476,6 +516,7 @@ done
 ```
 
 ### E2: Build the guest home on Linux
+
 - **Files:** new `.github/workflows/guest.yml`
 - **Size:** S
 - **Problem:** the guest home is only evaluated on the macOS runner, so a broken Linux pin (for
@@ -490,10 +531,11 @@ jobs:
     steps:
       - uses: actions/checkout@<sha>
       - uses: cachix/install-nix-action@<sha>
-      - run: nix build '.#homeConfigurations."agent@aarch64-linux".activationPackage'   # pure, no --impure
+      - run: nix build '.#homeConfigurations."agent@aarch64-linux".activationPackage' # pure, no --impure
 ```
 
 ### E3: Pin actions by commit and enable Dependabot
+
 - **Files:** `.github/workflows/*.yml`, new `.github/dependabot.yml`
 - **Size:** S
 - **Done when:** every `uses:` has a full commit SHA with the tag in a comment, and Dependabot
@@ -519,6 +561,7 @@ steps. **Rule for every restructuring task:** a move contains no behaviour chang
 (both host evaluations plus all checks) passes before and after.
 
 ### M1: Table-driven invariants
+
 - **Files:** new `checks/invariants.nix`, `checks/default.nix`; remove the let-bindings from
   `flake.nix`
 - **Size:** M
@@ -541,6 +584,7 @@ checks = listToAttrs (map (i: { name = i.name; value = mkCheck i; }) invariants)
 ```
 
 ### M2: Thin `flake.nix`
+
 - **Files:** `flake.nix`, new `lib/mk-darwin.nix`, `lib/guest-home.nix`
 - **Size:** M
 - **Depends on:** M1
@@ -559,6 +603,7 @@ in {
 ```
 
 ### M3: Restructure the directory layout (four small PRs)
+
 - **Depends on:** M2 and all of Waves 1 to 3 merged. Do M3a to M3d in order; each is one PR.
 
 Target layout:
@@ -593,6 +638,7 @@ after=$(nix eval --impure --raw .#darwinConfigurations.mini.system.drvPath)
 ```
 
 ### M4: One task runner
+
 - **Files:** new `justfile` (or flake `apps`)
 - **Size:** S
 - **Done when:** the README's commands are `just rebuild`, `just check`, `just update-pins`,
@@ -607,6 +653,7 @@ verify-mini:              ssh mini ./scripts/verify-mini.sh
 ```
 
 ### M5: Test `rebuild.sh`
+
 - **Files:** split `rebuild.sh` into `scripts/lib/rebuild-lib.sh` plus a thin entry; new `tests/rebuild.bats`
 - **Size:** M
 - **Depends on:** A1, A2, A3, B3b (the logic must settle first)
@@ -627,6 +674,7 @@ verify-mini:              ssh mini ./scripts/verify-mini.sh
 ```
 
 ### M6: Split the README
+
 - **Files:** `README.md` to about 150 lines; new `docs/guides/{setup,day-to-day,crew,secrets,adapting,troubleshooting,mini-bringup}.md`
 - **Size:** M (mechanical; one guide per commit so reviews stay small)
 - **Depends on:** M3 (so paths are final)
@@ -634,6 +682,7 @@ verify-mini:              ssh mini ./scripts/verify-mini.sh
   guides; each guide owns one topic; no content is lost (compare headings before and after).
 
 ### M7: Documentation drift check
+
 - **Files:** new `scripts/check-docs.sh`; add to `.githooks/check --all` and CI
 - **Size:** S
 - **Depends on:** none (Wave 1)
@@ -654,6 +703,7 @@ done | tee /dev/stderr | { ! grep -q . ; }
 ```
 
 ### M8: ADR hygiene
+
 - **Files:** `docs/adr/README.md`, `docs/adr/0000-template.md`, new ADRs
 - **Size:** S
 - **Depends on:** none (Wave 1)
@@ -663,12 +713,14 @@ done | tee /dev/stderr | { ! grep -q . ; }
 
 ```markdown
 # ADR-00NN: Title
+
 Status: accepted | superseded by ADR-00MM
 Date: YYYY-MM-DD
-Context: ...   Decision: ...   Consequences: ...   Checks: which test or invariant enforces it
+Context: ... Decision: ... Consequences: ... Checks: which test or invariant enforces it
 ```
 
 ### M9: Retire finished plans and keep one status page
+
 - **Files:** move `docs/host-split-plan.md` (and similar) to `docs/archive/`; new `docs/STATUS.md`
 - **Size:** S
 - **Depends on:** C2 to C5 (so "done" is real)
@@ -676,6 +728,7 @@ Context: ...   Decision: ...   Consequences: ...   Checks: which test or invaria
   machine), and archived plans carry a "historical" banner.
 
 ### M10: Update automation with review gates
+
 - **Files:** new `.github/workflows/update-lock.yml`, `.github/CODEOWNERS`, `.github/pull_request_template.md`
 - **Size:** M
 - **Done when:** a weekly PR bumps `flake.lock`; changes to `flake.lock`, `nix/crew-tools/pins.nix`,
@@ -684,18 +737,21 @@ Context: ...   Decision: ...   Consequences: ...   Checks: which test or invaria
 
 ```markdown
 <!-- pull_request_template.md -->
+
 - [ ] both hosts evaluate (CI green)
 - [ ] I read the flake.lock diff (inputs younger than 14 days flagged)
 - [ ] security review updated if trust boundaries changed
 ```
 
 ### M11: Secret scanning
+
 - **Files:** new `.github/workflows/gitleaks.yml`, optional hook entry
 - **Size:** S
 - **Depends on:** none. Use a separate workflow so it does not touch `.githooks/check`.
 - **Done when:** a pushed fake key fails CI.
 
 ### M12: Option descriptions are mandatory
+
 - **Files:** `checks/` (new invariant)
 - **Size:** S
 - **Depends on:** M1
@@ -709,6 +765,7 @@ done
 ```
 
 ### M13: Add-a-machine template
+
 - **Files:** `hosts/_template/default.nix`, `docs/guides/add-a-machine.md`, a CI fixture
 - **Size:** M
 - **Depends on:** M3a
@@ -726,6 +783,7 @@ done
 ```
 
 ### M14: Known-good tags
+
 - **Files:** new `scripts/tag-known-good.sh`
 - **Size:** S
 - **Depends on:** C2, C5
@@ -742,24 +800,24 @@ done
 
 ## Traceability: review item to task
 
-| Review item | Tasks |
-| ----------- | ----- |
-| Agents can edit the config that root activates | A2, A3, A4, D3 |
-| Symlink race in `rebuild.sh` | A1 |
-| ADR-0003 is stale | A5, M8 |
-| Mini credentials and trust decision | D3, A6 |
-| `crew.targets` only gates the services | B1 |
-| `user` target is half-wired | D1, B2 |
-| `personal.nix` outside git and the lock | D2, B3a, B3b, B4 |
-| Homebrew defeats the pin | B5 |
-| Broker policy is still the example | B6, B9 |
-| Duplicate guest pi config | B7 |
-| "Self-update disabled" unverified | B8 |
-| CI coverage (checks, guest build, SHA pins) | E1, E2, E3 |
-| `pi` wrapper key name, email in key comment | A7, A8 |
-| Unattended vault, Tailscale, power-cut, VM gates, egress | C1 to C6 |
-| crew-sandbox: broker crash, workspace allowlist, cancel | X1, X2, X3, X4 |
-| Codebase growth | M1 to M14 |
+| Review item                                              | Tasks            |
+| -------------------------------------------------------- | ---------------- |
+| Agents can edit the config that root activates           | A2, A3, A4, D3   |
+| Symlink race in `rebuild.sh`                             | A1               |
+| ADR-0003 is stale                                        | A5, M8           |
+| Mini credentials and trust decision                      | D3, A6           |
+| `crew.targets` only gates the services                   | B1               |
+| `user` target is half-wired                              | D1, B2           |
+| `personal.nix` outside git and the lock                  | D2, B3a, B3b, B4 |
+| Homebrew defeats the pin                                 | B5               |
+| Broker policy is still the example                       | B6, B9           |
+| Duplicate guest pi config                                | B7               |
+| "Self-update disabled" unverified                        | B8               |
+| CI coverage (checks, guest build, SHA pins)              | E1, E2, E3       |
+| `pi` wrapper key name, email in key comment              | A7, A8           |
+| Unattended vault, Tailscale, power-cut, VM gates, egress | C1 to C6         |
+| crew-sandbox: broker crash, workspace allowlist, cancel  | X1, X2, X3, X4   |
+| Codebase growth                                          | M1 to M14        |
 
 ## Done for the whole effort
 

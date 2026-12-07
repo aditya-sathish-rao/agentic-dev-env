@@ -6,21 +6,22 @@ before re-opening a settled question.
 
 ## Index
 
-| Number                                            | Title                                                                          | Status                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- |
-| [0001](0001-homebrew-taps-stay-mutable.md)        | Homebrew taps stay mutable                                                     | Accepted                                          |
-| [0002](0002-no-claude-hardener.md)                | Claude Code gets no hardener                                                   | Superseded by [ADR-0005](0005-pi-only-harness.md) |
-| [0003](0003-accepted-homebrew-writable-risk.md)   | The Homebrew writable-prefix finding is accepted                               | Accepted                                          |
-| [0004](0004-build-as-user-activate-as-root.md)    | Build as the user, activate as root                                            | Accepted                                          |
-| [0005](0005-pi-only-harness.md)                   | One harness, pi, with the model as the only variable                           | Accepted                                          |
-| [0006](0006-homebrew-is-additive.md)              | Homebrew is additive, and this repo owns only the dev environment              | Accepted                                          |
-| [0007](0007-engineering-principles-are-skills.md) | Engineering principles are skills, indexed by a local router                   | Accepted                                          |
-| [0008](0008-vscode-owns-its-settings.md)          | VS Code owns its settings.json; a rebuild only seeds it                        | Accepted                                          |
-| [0009](0009-crew-tooling-is-nix-owned.md)         | The crew tooling is Nix-owned, and firstmate is the one mutable tree           | Accepted                                          |
-| [0010](0010-crew-runs-in-one-vm.md)               | The crew runs in one VM, and nothing from the host is mounted                  | Accepted                                          |
-| [0011](0011-mini-host-lane-is-trusted.md)         | The mini's host lane is trusted, and the VM is the boundary for untrusted work | Accepted                                          |
-| [0012](0012-ponytail-skill-for-lazy-dev-mode.md)  | Ponytail skill for lazy senior dev mode                                        | Accepted                                          |
-| [0013](0013-graphify-is-a-crew-tool.md)           | Graphify is a crew tool, and the graph is read-only for agents                 | Accepted                                          |
+| Number                                            | Title                                                                          | Status                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| [0001](0001-homebrew-taps-stay-mutable.md)        | Homebrew taps stay mutable                                                     | Accepted                                                    |
+| [0002](0002-no-claude-hardener.md)                | Claude Code gets no hardener                                                   | Superseded by [ADR-0005](0005-pi-only-harness.md)           |
+| [0003](0003-accepted-homebrew-writable-risk.md)   | The Homebrew writable-prefix finding is accepted                               | Accepted                                                    |
+| [0004](0004-build-as-user-activate-as-root.md)    | Build as the user, activate as root                                            | Accepted                                                    |
+| [0005](0005-pi-only-harness.md)                   | One harness, pi, with the model as the only variable                           | Accepted                                                    |
+| [0006](0006-homebrew-is-additive.md)              | Homebrew is additive, and this repo owns only the dev environment              | Accepted                                                    |
+| [0007](0007-engineering-principles-are-skills.md) | Engineering principles are skills, indexed by a local router                   | Accepted                                                    |
+| [0008](0008-vscode-owns-its-settings.md)          | VS Code owns its settings.json; a rebuild only seeds it                        | Accepted                                                    |
+| [0009](0009-crew-tooling-is-nix-owned.md)         | The crew tooling is Nix-owned, and firstmate is the one mutable tree           | Accepted                                                    |
+| [0010](0010-crew-runs-in-one-vm.md)               | The crew runs in one VM, and nothing from the host is mounted                  | Accepted                                                    |
+| [0011](0011-mini-host-lane-is-trusted.md)         | The mini's host lane is trusted, and the VM is the boundary for untrusted work | Accepted                                                    |
+| [0012](0012-ponytail-skill-for-lazy-dev-mode.md)  | Ponytail skill for lazy senior dev mode                                        | Superseded by [ADR-0014](0014-ponytail-skill-is-removed.md) |
+| [0013](0013-graphify-is-a-crew-tool.md)           | Graphify is a crew tool, and the graph is read-only for agents                 | Accepted                                                    |
+| [0014](0014-ponytail-skill-is-removed.md)         | The ponytail skill is removed                                                  | Accepted                                                    |
 
 The table lists exactly the records in this directory. A new ADR adds its own row in the
 same change, and an ADR that is superseded updates both its own status line and its row.

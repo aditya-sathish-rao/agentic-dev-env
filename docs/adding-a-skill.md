@@ -69,7 +69,7 @@ repo.
 A skill that is not obvious from the code gets an ADR in `docs/adr/`, numbered after the last
 one, with `Status`, `Date`, `Context`, `Decision`, and `Consequences`. Add a row for it to the
 ADR table in `README.md`. See [ADR-0007](adr/0007-engineering-principles-are-skills.md) for how
-skills are linked and [ADR-0012](adr/0012-ponytail-skill-for-lazy-dev-mode.md) for a vendored
+skills are linked and [ADR-0013](adr/0013-graphify-is-a-crew-tool.md) for a vendored
 skill.
 
 ## Checklist

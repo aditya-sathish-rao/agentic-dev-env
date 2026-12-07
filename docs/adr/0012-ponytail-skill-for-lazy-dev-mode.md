@@ -1,6 +1,6 @@
 # 0012. Ponytail skill for lazy senior dev mode
 
-- Status: Accepted
+- Status: Superseded by [ADR-0014](0014-ponytail-skill-is-removed.md)
 - Date: 2026-12-03
 
 ## Context
@@ -9,7 +9,7 @@ The team requested a skill that makes AI agents think like "the laziest senior d
 
 ## Decision
 
-Add the **ponytail** skill (https://github.com/dietrichgebert/ponytail) to the shared skills directory at `home/.agents/skills/ponytail/`, so it is available to the first mate and to crew mates on the two macOS hosts. The skill is a single `SKILL.md`, vendored unedited from upstream at commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`.
+Add the **ponytail** skill (https://github.com/dietrichgebert/ponytail) to the shared skills directory, in the `ponytail` directory under `home/.agents/skills/`, so it is available to the first mate and to crew mates on the two macOS hosts. The skill is a single `SKILL.md`, vendored unedited from upstream at commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`.
 
 The Linux guest does not link `home/.agents/skills` yet, so crew mates inside the VM do not get this skill. Wiring the guest is a separate change.
 

@@ -23,10 +23,18 @@ Split the two halves. `rebuild.sh` runs as the invoking user and does the evalua
 build:
 
 ```sh
-nix build --impure "$DIR#darwinConfigurations.$HOST.system" --out-link "$SYSTEM"
+# No out-link: a $HOME out-link is user-writable, so another process running as the
+# same user could repoint it between the build and the root-only activation.
+SYSTEM=$(
+  "$NIX" build --impure --no-link --print-out-paths \
+    "$DIR#darwinConfigurations.$HOST.system"
+)
 sudo -H "${NIX%/*}/nix-env" --profile /nix/var/nix/profiles/system --set "$SYSTEM"
-exec sudo -H "$SYSTEM/activate"
+exec sudo -H /nix/var/nix/profiles/system/activate
 ```
+
+`rebuild.sh` also rejects a `$SYSTEM` that is not exactly one `/nix/store` path, so the
+root-only activation never reads a user-owned name.
 
 The flake is evaluated impurely, so the identity comes from the environment of the user
 who ran the script rather than from a literal in the tree.
@@ -38,6 +46,8 @@ path.
 
 - The store path is built by, and owned by, the user who owns the clone.
 - Only `nix-env --set` and `activate` run as root, behind one `sudo` prompt.
+- Activation reads the root-owned system profile, never a user-owned out-link, so a
+  same-user process cannot swap the code between the build and the activation.
 - No script may assume `darwin-rebuild` exists; anything that used to shell out to it has
   to call `rebuild.sh` instead.
 - `--impure` is required, because evaluation reads `AGENTIC_DEV_ENV_USER`,

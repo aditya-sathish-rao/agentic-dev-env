@@ -76,9 +76,13 @@ existing one it does, in order:
    already a real directory.
 4. Sets `core.hooksPath` to `.githooks`.
 5. Installs [Determinate Nix](https://determinate.systems/nix) if `nix` is missing.
-6. Builds as the user who ran it: `nix build --impure`.
-7. Activates as root: `sudo nix-env --set`, then `sudo $SYSTEM/activate`. Expect one
-   `sudo` prompt. See [ADR-0004](adr/0004-build-as-user-activate-as-root.md).
+6. Clones firstmate to `~/firstmate` from `personal.nix`'s `firstmate.fork` over HTTPS,
+   adds upstream as a second remote and pins the clone to
+   `home/firstmate/expected-commit`.
+7. Builds as the user who ran it: `nix build --impure --no-link --print-out-paths`.
+8. Activates as root: `sudo nix-env --set`, then
+   `sudo /nix/var/nix/profiles/system/activate`. Expect one `sudo` prompt. See
+   [ADR-0004](adr/0004-build-as-user-activate-as-root.md).
 
 The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the
 script. Homebrew itself, then every brew and cask, is installed by this activation.
@@ -607,14 +611,25 @@ Most of this is no longer needed, because the identity is dynamic.
   `./rebuild.sh`. A file whose content Nix generates is rendered or seeded instead, depending
   on whether the application itself writes it.
 - **Homebrew is additive.** `homebrew.onActivation.cleanup = "none"`: `brews` and `casks`
-  are installed and upgraded, and everything else on the machine is left alone. The price is
-  that deleting an entry here does not uninstall it - run `brew uninstall --cask <name>`
-  (or `brew zap <name>`) when you want it gone. The reasoning is in
-  [ADR-0006](adr/0006-homebrew-is-additive.md).
+  are installed, an installed one is left at the version it has, and everything else on the
+  machine is left alone. The price is that deleting an entry here does not uninstall it -
+  run `brew uninstall --cask <name>` (or `brew zap <name>`) when you want it gone. The
+  reasoning is in [ADR-0006](adr/0006-homebrew-is-additive.md).
 - **The tap.** The Automic Vault cask is not in homebrew-cask, so its tap is a flake input
-  (`automic-vault-tap`, `flake = false`) installed by `nix-homebrew.taps`. Bump it with
-  `nix flake update automic-vault-tap`. Taps stay mutable on purpose, and the cask entry
-  must stay fully qualified and `trusted`; see
-  [ADR-0001](adr/0001-homebrew-taps-stay-mutable.md).
+  (`automic-vault-tap`, `flake = false`) owned by `nix-homebrew.taps` as an immutable store
+  symlink; `homebrew.taps` does not declare it. Activation never upgrades an installed app,
+  and the cask also carries `auto_updates true`, so a tap bump is followed by one command
+  by hand:
+
+  ```sh
+  nix flake update automic-vault-tap
+  ./rebuild.sh
+  brew upgrade --cask automic-vault/isotopes/automic-vault     # tap version is newer
+  brew reinstall --cask automic-vault/isotopes/automic-vault   # force the tap's version
+  ```
+
+  The cask entry must stay fully qualified and `trusted`; see
+  [ADR-0015](adr/0015-homebrew-taps-are-immutable.md).
+
 - **A new tool that needs a secret.** Start it through `av inject`, not from an exported
   variable; see [Secrets](#secrets).

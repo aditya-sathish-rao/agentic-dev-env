@@ -111,11 +111,11 @@ Homebrew handles **GUI apps** (a _cask_ is a packaged app such as VS Code or wez
 
 ### additive (Homebrew)
 
-With `homebrew.onActivation.cleanup = "none"`, Homebrew only adds and upgrades; anything not listed is left alone. The catch: **deleting an entry does not uninstall it**, so run `brew uninstall --cask <name>` yourself. See [ADR-0006](docs/adr/0006-homebrew-is-additive.md).
+With `homebrew.onActivation.cleanup = "none"`, Homebrew only adds; an installed version is left where it is, because activation never upgrades. Anything not listed is left alone. The catch: **deleting an entry does not uninstall it**, so run `brew uninstall --cask <name>` yourself. See [ADR-0006](docs/adr/0006-homebrew-is-additive.md) and [ADR-0015](docs/adr/0015-homebrew-taps-are-immutable.md).
 
 ### tap
 
-A Homebrew repository of formulae and casks outside homebrew-cask, declared here as `automic-vault/isotopes`. Its content is pinned as a flake input and stays mutable on disk; see [ADR-0001](docs/adr/0001-homebrew-taps-stay-mutable.md).
+A Homebrew repository of formulae and casks outside homebrew-cask, declared here as `automic-vault/isotopes`. Its content is pinned as a flake input and linked on disk as an immutable store symlink, so activation never refreshes or re-clones it; see [ADR-0015](docs/adr/0015-homebrew-taps-are-immutable.md).
 
 ### isotope
 

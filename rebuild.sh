@@ -99,7 +99,21 @@ git -C "$DIR" config core.hooksPath .githooks
 
 NIX=/nix/var/nix/profiles/default/bin/nix
 
-# firstmate is the one mutable tree: it fast-forwards itself on /updatefirstmate.
+# Nix installs first. The firstmate block below reads personal.nix through nix
+# itself, so on a machine the script has to install Nix on, that install cannot
+# wait until afterwards: the read would come back empty and look like a bad file.
+echo "==> nix: $NIX"
+if [[ ! -x "$NIX" ]]; then
+  echo "    installing Determinate Nix..."
+  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix |
+    sh -s -- install --determinate
+  if [[ ! -x "$NIX" ]]; then
+    echo "==> nix: install did not complete; re-run ./rebuild.sh." >&2
+    exit 1
+  fi
+fi
+
+# Then firstmate, the one mutable tree: it fast-forwards itself on /updatefirstmate.
 # Establish it here, before activation links into its config/, so a fresh machine
 # never needs a manual clone first. HTTPS needs no SSH key or vault on a new Mac.
 FIRSTMATE="$HOME_DIR/firstmate"
@@ -107,14 +121,20 @@ FIRSTMATE="$HOME_DIR/firstmate"
 # no tracked file names a personal repository. A missing personal.nix falls back
 # to the generic defaults in nix/personal.nix, which have no fork to clone.
 personal() {
-  [[ -x "$NIX" ]] || return 0
   AGENTIC_DEV_ENV_PERSONAL="$DIR/personal.nix" "$NIX" eval --impure --raw \
     --expr "let p = import $DIR/nix/personal.nix; in p.$1" 2>/dev/null || true
 }
 FIRSTMATE_URL="$(personal firstmate.fork)"
 FIRSTMATE_UPSTREAM="$(personal firstmate.upstream)"
 if [[ -z "$FIRSTMATE_URL" ]]; then
-  echo "==> firstmate: personal.nix has no firstmate.fork; copy personal.nix.example and set it." >&2
+  # A Nix that cannot evaluate reads the fork as empty, exactly like a file that
+  # does not set it. Name the cause that applies instead of always blaming the
+  # file: the messages above only prove the install wrote something executable.
+  if ! "$NIX" eval --impure --raw --expr '"1"' >/dev/null 2>&1; then
+    echo "==> firstmate: nix is not usable ($NIX), so personal.nix cannot be read; fix the Nix install and re-run ./rebuild.sh." >&2
+  else
+    echo "==> firstmate: personal.nix has no firstmate.fork; copy personal.nix.example and set it." >&2
+  fi
   exit 1
 fi
 EXPECTED_COMMIT="$(<"$DIR/home/firstmate/expected-commit")"
@@ -154,17 +174,6 @@ if [[ "$actual" == "$EXPECTED_COMMIT" ]]; then
   echo "==> firstmate: HEAD == expected $EXPECTED_COMMIT"
 else
   echo "==> firstmate: HEAD $actual differs from expected $EXPECTED_COMMIT (reported only; self-update owns this tree)."
-fi
-
-echo "==> nix: $NIX"
-if [[ ! -x "$NIX" ]]; then
-  echo "    installing Determinate Nix..."
-  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix |
-    sh -s -- install --determinate
-  if [[ ! -x "$NIX" ]]; then
-    echo "==> nix: install did not complete; re-run ./rebuild.sh." >&2
-    exit 1
-  fi
 fi
 
 # Build as the user who owns the clone, then escalate only for activation. Root

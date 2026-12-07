@@ -120,48 +120,44 @@ The model files are generated from it at activation, so the model really is decl
 
 ### The order of operations
 
-The order matters. Cloning firstmate _before_ the first rebuild is the step people most often get wrong.
+The order matters. `personal.nix` has to name your firstmate fork before the first rebuild, because the rebuild clones firstmate from it.
 
 ```mermaid
 flowchart TD
-    A["1. Clone firstmate to ~/firstmate<br/>BEFORE the first rebuild"] --> B["2. Clone this repo to ~/github/agentic-dev-env"]
-    B --> C["3. Run ./rebuild.sh<br/>(--mini on the mini)"]
+    A["1. Clone this repo to ~/github/agentic-dev-env<br/>and set personal.nix"] --> C["2. Run ./rebuild.sh<br/>(--mini on the mini)"]
     C --> D0{"Running as the account<br/>to configure, not root?"}
     D0 -- "no" --> D0N["Stop and name both accounts"]
     D0 -- "yes" --> D{"Xcode command line<br/>tools installed?"}
     D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run ./rebuild.sh when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
-    E --> F["4. Open a new terminal"]
-    F --> G["5. Install companion CLIs<br/>npm and installer scripts"]
-    G --> H["6. Automic Vault manual steps"]
-    H --> I["7. Run mate"]
+    E --> F["3. Open a new terminal"]
+    F --> G["4. Install companion CLIs<br/>npm and installer scripts"]
+    G --> H["5. Automic Vault manual steps"]
+    H --> I["6. Run mate"]
     I --> J{"Any MISSING: lines?"}
     J -- "yes" --> J1["Approve the install or upgrade it offers"]
     J1 --> I
     J -- "no" --> K(["Ready"])
 ```
 
-### Step 1: clone firstmate (manual, once)
-
-```bash
-git clone https://github.com/kunchenguid/firstmate ~/firstmate
-```
-
-Do this first. Activation creates `~/firstmate/config/` to hold the generated dispatch file, and `git clone` then refuses the non-empty directory. If you already ran the rebuild, `rm -rf ~/firstmate` (nothing is in it yet) and clone again.
-
-Firstmate is cloned by hand because it updates itself (`/updatefirstmate`), so this repo deliberately never installs or updates it. `rebuild.sh` clones it from the fork named in `personal.nix` when `~/firstmate` is absent, so the fork is the one place a personal repository is named.
-
-### Step 2: clone this repo, set your values, rebuild
+### Step 1: clone this repo and set your values
 
 ```bash
 git clone https://github.com/aditya-sathish-rao/agentic-dev-env.git ~/github/agentic-dev-env
 cd ~/github/agentic-dev-env
 cp personal.nix.example personal.nix   # then edit: model, provider, key secret, App id, fork
+```
+
+`personal.nix` is gitignored and is the only file that names anything personal. Set `firstmate.fork` there: the rebuild clones firstmate from that fork. Do not clone firstmate yourself - the rebuild does it, pinned to `home/firstmate/expected-commit`.
+
+### Step 2: rebuild
+
+```bash
 ./rebuild.sh             # primary by default; --mini on the headless Mac mini
 ```
 
-`rebuild.sh` is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `./rebuild.sh` is right on the Mac you sit at; on the mini, pass `--mini`. See [How a rebuild works](#how-a-rebuild-works) for what it does. When it finishes, **open a new terminal**.
+`rebuild.sh` is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `./rebuild.sh` is right on the Mac you sit at; on the mini, pass `--mini`. It installs Determinate Nix when the machine has none, then clones [firstmate](https://github.com/kunchenguid/firstmate) from `personal.nix`'s `firstmate.fork` to `~/firstmate` over HTTPS, adds upstream as a second remote and pins the clone to `home/firstmate/expected-commit`. Only then does it build and activate, so a fresh machine never needs a manual clone first. After that first clone the tree is firstmate's own: `/updatefirstmate` is what moves it. See [How a rebuild works](#how-a-rebuild-works) for the rest. When it finishes, **open a new terminal**.
 
 ### Step 3: install the companion CLIs (manual, once)
 
@@ -234,8 +230,8 @@ The first launch reports anything still missing as `MISSING:` and asks before in
 
 ### Setup checklist
 
-- [ ] firstmate cloned to `~/firstmate` (before the first rebuild)
-- [ ] `./rebuild.sh` completed and a new terminal opened
+- [ ] `personal.nix` created from the example, with `firstmate.fork` set
+- [ ] `./rebuild.sh` completed (Nix installed, firstmate cloned) and a new terminal opened
 - [ ] companion CLIs installed
 - [ ] Automic Vault running, `av` installed
 - [ ] `MODEL_API_KEY` saved and the launcher allowed
@@ -259,8 +255,9 @@ flowchart TD
     L --> H["Set core.hooksPath to .githooks"]
     H --> N{"nix installed?"}
     N -- "no" --> NI["Install Determinate Nix"]
-    N -- "yes" --> B
-    NI --> B["Build as you<br/>nix build --impure"]
+    N -- "yes" --> FM
+    NI --> FM["Clone firstmate from<br/>personal.nix's fork,<br/>pin to expected-commit"]
+    FM --> B["Build as you<br/>nix build --impure"]
     B --> A1["Activate as root<br/>sudo nix-env --set"]
     A1 --> A2["sudo SYSTEM/activate"]
     A2 --> BREW["Homebrew installed, then<br/>every brew and cask"]
@@ -387,13 +384,14 @@ flowchart LR
 
 ### What a rebuild automates and what it does not
 
-| Automated by `./rebuild.sh`                                                                              | Manual, once                         |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `pi` from the flake input                                                                                | Clone firstmate                      |
-| herdr from the pinned crew-tools set                                                                     | Install the companion CLIs           |
-| Generated model files (`settings.json`, `crew-dispatch.json`, supervision pins) and the `AGENTS.md` link | Store the key and allow the launcher |
-| `~/.local/bin` on `PATH`                                                                                 | Harden `gh`                          |
-| The `mate` alias in `.zshrc`                                                                             | Encrypt the SSH key                  |
+| Automated by `./rebuild.sh`                                                                                      | Manual, once                         |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Determinate Nix, then the firstmate clone from `personal.nix`'s fork, pinned to `home/firstmate/expected-commit` | Install the companion CLIs           |
+| `pi` from the flake input                                                                                        | Store the key and allow the launcher |
+| herdr from the pinned crew-tools set                                                                             | Harden `gh`                          |
+| Generated model files (`settings.json`, `crew-dispatch.json`, supervision pins) and the `AGENTS.md` link         | Encrypt the SSH key                  |
+| `~/.local/bin` on `PATH`                                                                                         |                                      |
+| The `mate` alias in `.zshrc`                                                                                     |                                      |
 
 Homebrew no longer prunes, so the `claude-code` cask from the old harness survives a rebuild. Run `brew uninstall --cask claude-code` once. The `opencode` package needs nothing, because it came from nix and activation replaces the profile.
 
@@ -577,23 +575,24 @@ Most of this needs no changes, because the identity is dynamic.
 
 ## Troubleshooting
 
-| Symptom                                                        | Cause                                                            | Fix                                                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `approval service is not running` from any `av` command        | The Automic Vault menu bar app is not running                    | `open -a "Automic Vault"` and leave it running                                                           |
-| `av` asks for Approval on every `mate` launch                  | The terminal has not been granted access to the key              | In the app: `MODEL_API_KEY`, then **Allow Launcher**, then WezTerm                                       |
-| **Install av CLI** refuses to install                          | `/usr/local/bin` is owned by your user                           | `sudo chown root:wheel /usr/local/bin`, then click Install again                                         |
-| `git clone` of firstmate fails with a non-empty directory      | The rebuild ran first and created `~/firstmate/config/`          | `rm -rf ~/firstmate` (it is empty of real content), then clone again                                     |
-| `rebuild.sh` stops right after starting an installer           | Xcode command line tools were missing                            | Wait for the installer, then re-run `./rebuild.sh`                                                       |
-| `rebuild.sh` built the wrong machine                           | No flag was given, so it defaulted to `primary`                  | Pass `--mini` on the mini                                                                                |
-| `rebuild.sh` says the flag conflicts with the env var          | `AGENTIC_DEV_ENV_HOST` disagrees with the flag                   | Drop one of them, or make them agree                                                                     |
-| `rebuild.sh` refuses to link `~/.agentic-dev-env`              | `~/.agentic-dev-env` is already a real directory                 | Move or remove that directory, then re-run                                                               |
-| A config file became `<path>.hm-bak`                           | A plain file was in the way of a managed link                    | Expected. Diff it against the new link, keep what you need, delete the backup                            |
-| `mate` prints `MISSING:` lines                                 | A companion CLI is not installed                                 | Install it as in [Step 3](#step-3-install-the-companion-clis-manual-once), or approve what `mate` offers |
-| `mate` cannot clone or open PRs                                | `gh` is not hardened or healthy                                  | `av harden gh`, then `av doctor gh`                                                                      |
-| A crewmate pane exits immediately                              | `av` failed, and the wrapper stops instead of running signed out | Check the vault app is running and the launcher is allowed                                               |
-| VS Code settings changes from the repo are ignored             | VS Code owns its real settings file after the first seed         | Delete the real file and run `./rebuild.sh` (or `--mini`)                                                |
-| `pi update pi` fails                                           | The installed copy is in the read-only store                     | `nix flake update pi`, then `./rebuild.sh` (or `--mini`)                                                 |
-| An app you removed from `configuration.nix` is still installed | Homebrew is additive                                             | `brew uninstall --cask <name>`                                                                           |
+| Symptom                                                        | Cause                                                              | Fix                                                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `approval service is not running` from any `av` command        | The Automic Vault menu bar app is not running                      | `open -a "Automic Vault"` and leave it running                                                           |
+| `av` asks for Approval on every `mate` launch                  | The terminal has not been granted access to the key                | In the app: `MODEL_API_KEY`, then **Allow Launcher**, then WezTerm                                       |
+| **Install av CLI** refuses to install                          | `/usr/local/bin` is owned by your user                             | `sudo chown root:wheel /usr/local/bin`, then click Install again                                         |
+| `rebuild.sh` stops saying `~/firstmate` is not a git checkout  | Something real, not an activation stub, lives in `~/firstmate`     | Move that directory aside, then re-run `./rebuild.sh`                                                    |
+| `rebuild.sh` says nix is not usable                            | `$NIX` exists but cannot evaluate, so `personal.nix` is unreadable | Fix the Nix install, then re-run `./rebuild.sh`                                                          |
+| `rebuild.sh` stops right after starting an installer           | Xcode command line tools were missing                              | Wait for the installer, then re-run `./rebuild.sh`                                                       |
+| `rebuild.sh` built the wrong machine                           | No flag was given, so it defaulted to `primary`                    | Pass `--mini` on the mini                                                                                |
+| `rebuild.sh` says the flag conflicts with the env var          | `AGENTIC_DEV_ENV_HOST` disagrees with the flag                     | Drop one of them, or make them agree                                                                     |
+| `rebuild.sh` refuses to link `~/.agentic-dev-env`              | `~/.agentic-dev-env` is already a real directory                   | Move or remove that directory, then re-run                                                               |
+| A config file became `<path>.hm-bak`                           | A plain file was in the way of a managed link                      | Expected. Diff it against the new link, keep what you need, delete the backup                            |
+| `mate` prints `MISSING:` lines                                 | A companion CLI is not installed                                   | Install it as in [Step 3](#step-3-install-the-companion-clis-manual-once), or approve what `mate` offers |
+| `mate` cannot clone or open PRs                                | `gh` is not hardened or healthy                                    | `av harden gh`, then `av doctor gh`                                                                      |
+| A crewmate pane exits immediately                              | `av` failed, and the wrapper stops instead of running signed out   | Check the vault app is running and the launcher is allowed                                               |
+| VS Code settings changes from the repo are ignored             | VS Code owns its real settings file after the first seed           | Delete the real file and run `./rebuild.sh` (or `--mini`)                                                |
+| `pi update pi` fails                                           | The installed copy is in the read-only store                       | `nix flake update pi`, then `./rebuild.sh` (or `--mini`)                                                 |
+| An app you removed from `configuration.nix` is still installed | Homebrew is additive                                               | `brew uninstall --cask <name>`                                                                           |
 
 ## Security scan findings
 

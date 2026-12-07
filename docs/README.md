@@ -32,7 +32,7 @@ written from `home.nix`. The model files (`~/.pi/agent/settings.json`,
 goes the other way: it is seeded once from `home/.config/vscode/settings.json` as a real file
 and then owned by VS Code, because its atomic saves cannot write through a link into the
 read-only store. Delete the file and run `./rebuild.sh` to restore the defaults. See
-[ADR-0008](docs/adr/0008-vscode-owns-its-settings.md).
+[ADR-0008](adr/0008-vscode-owns-its-settings.md).
 
 ### Your personal values: `personal.nix`
 
@@ -48,7 +48,7 @@ clone without `personal.nix` still evaluates, and it hands the result to every m
 file; `rebuild.sh` and `.githooks/check` export its absolute path as
 `AGENTIC_DEV_ENV_PERSONAL`, and the loader imports it from there.
 
-Terms used below are defined in [GLOSSARY.md](GLOSSARY.md).
+Terms used below are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ## Setup from scratch
 
@@ -78,7 +78,7 @@ existing one it does, in order:
 5. Installs [Determinate Nix](https://determinate.systems/nix) if `nix` is missing.
 6. Builds as the user who ran it: `nix build --impure`.
 7. Activates as root: `sudo nix-env --set`, then `sudo $SYSTEM/activate`. Expect one
-   `sudo` prompt. See [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md).
+   `sudo` prompt. See [ADR-0004](adr/0004-build-as-user-activate-as-root.md).
 
 The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the
 script. Homebrew itself, then every brew and cask, is installed by this activation.
@@ -180,7 +180,7 @@ mate
 
 What is declared here, and where:
 
-- `pi` is a flake input ([flake.nix](flake.nix), pinned by `flake.lock`) and the only agent
+- `pi` is a flake input ([flake.nix](../flake.nix), pinned by `flake.lock`) and the only agent
   harness here. Its package ships its own Node runtime and model catalog, so no global npm
   install is involved and the harness version moves only when the lock does.
 - `personal.nix` is the single source for the model, provider, key secret, proxy upstream,
@@ -219,9 +219,9 @@ What is declared here, and where:
 `./rebuild.sh` automates the harness, the crew's tools and the wiring:
 
 - **firstmate**, cloned over HTTPS at the commit recorded in
-  [home/firstmate/expected-commit](home/firstmate/expected-commit) _before_ anything links
+  [home/firstmate/expected-commit](../home/firstmate/expected-commit) _before_ anything links
   into it. The clone-before-rebuild step is gone: activation always finds a repository.
-- **the crew's CLIs** from [nix/crew-tools](nix/crew-tools): the five `-axi` CLIs,
+- **the crew's CLIs** from [nix/crew-tools](../nix/crew-tools): the five `-axi` CLIs,
   `chrome-devtools-mcp`, `treehouse` and `no-mistakes`, each built from its published artifact
   and pinned by hash, plus `nodejs_24` - the one runtime they all run on.
 - **the no-mistakes daemon**, declared as a `launchd.agents` entry that points at the store
@@ -236,7 +236,7 @@ rebuild: `brew uninstall --cask claude-code` once. The `opencode` package needs 
 because it came from nix and activation replaces the profile.
 
 Nothing installs a crew tool with `npm install -g` or `curl | sh` any more. The versions live
-in one data file, [nix/crew-tools/pins.nix](nix/crew-tools/pins.nix), and the binaries come
+in one data file, [nix/crew-tools/pins.nix](../nix/crew-tools/pins.nix), and the binaries come
 from the Nix store. `~/firstmate/bin/fm-bootstrap.sh` still lists missing tools as `MISSING:`,
 but that is upstream text: if it ever fires, the fix is `./rebuild.sh`, not the npm or curl
 command it suggests.
@@ -460,7 +460,7 @@ av inject <name> -- command
 
 Pi reads its model key from `MODEL_API_KEY`, and `av inject` supplies it for the life of one
 process. There is no pi hardener either, so the launch is where the key enters; the reasoning
-is in [ADR-0005](docs/adr/0005-pi-only-harness.md):
+is in [ADR-0005](adr/0005-pi-only-harness.md):
 
 ```sh
 mate   # av inject +MODEL_API_KEY -- env FM_BACKEND=herdr pi
@@ -488,7 +488,7 @@ Seven medium items remain. Six are `PATH` ordering (`/opt/homebrew/bin`,
 by the macOS process detector), which is the ordering nix-darwin and `brew shellenv` exist
 to produce. The seventh is the `homebrew` detector flagging `/opt/homebrew` as writable by
 the current user; that one is an accepted risk, explained in
-[ADR-0003](docs/adr/0003-accepted-homebrew-writable-risk.md).
+[ADR-0003](adr/0003-accepted-homebrew-writable-risk.md).
 
 npm and pnpm token detectors are present but report nothing today. If a registry token is
 ever needed, `av save` it and inject it the same way rather than writing `~/.npmrc`.
@@ -519,6 +519,7 @@ rebuild.sh          the only entry point: fresh machine, or re-apply changes (pr
 .githooks/check     formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
 tests/              identity guard checks run by check --all
+scripts/check-docs.sh  doc links and repo paths resolve; run by check --all
 .github/workflows/  CI that runs check --all on macOS
 .stylua.toml        Lua formatting style shared with the StyLua extension
 selene.toml         Lua lint rules (.selene/vim.yml defines Neovim globals)
@@ -554,7 +555,7 @@ The engineering principles apply to every agent and every task. Their leaves sta
 pstack ships them, including `disable-model-invocation: true`, so the local
 `engineering-principles` skill is the model-invocable index that routes to them, and
 `home/AGENTS.md` makes that index mandatory for a harness that does not surface skills. See
-[ADR-0007](docs/adr/0007-engineering-principles-are-skills.md).
+[ADR-0007](adr/0007-engineering-principles-are-skills.md).
 
 ## Checks
 
@@ -571,8 +572,8 @@ blocks the commit on statix, deadnix, ShellCheck, Selene or Taplo findings. It r
 only the files the formatters actually changed, so unstaged hunks in a partially staged
 file stay out of the commit.
 
-`--all` covers every tracked file, runs the identity guard tests, and additionally
-evaluates the flake, which catches Nix errors that formatting and linting cannot (the
+`--all` covers every tracked file, runs the identity guard tests, checks that every doc link
+and repo path resolves, and additionally evaluates the flake, which catches Nix errors that formatting and linting cannot (the
 evaluation is skipped when `nix` is not on `PATH`). `.github/workflows/checks.yml` runs
 the same command on macOS for pushes and pull requests, through the dev shell:
 
@@ -611,11 +612,11 @@ Most of this is no longer needed, because the identity is dynamic.
   are installed and upgraded, and everything else on the machine is left alone. The price is
   that deleting an entry here does not uninstall it - run `brew uninstall --cask <name>`
   (or `brew zap <name>`) when you want it gone. The reasoning is in
-  [ADR-0006](docs/adr/0006-homebrew-is-additive.md).
+  [ADR-0006](adr/0006-homebrew-is-additive.md).
 - **The tap.** The Automic Vault cask is not in homebrew-cask, so its tap is a flake input
   (`automic-vault-tap`, `flake = false`) installed by `nix-homebrew.taps`. Bump it with
   `nix flake update automic-vault-tap`. Taps stay mutable on purpose, and the cask entry
   must stay fully qualified and `trusted`; see
-  [ADR-0001](docs/adr/0001-homebrew-taps-stay-mutable.md).
+  [ADR-0001](adr/0001-homebrew-taps-stay-mutable.md).
 - **A new tool that needs a secret.** Start it through `av inject`, not from an exported
   variable; see [Secrets](#secrets).

@@ -213,6 +213,11 @@ if [[ -f "$graphify_stamp" ]]; then
 fi
 
 if [[ "$mode" == all ]]; then
+  # A doc that points at a file that moved or never existed sends its reader, an
+  # agent or a human, to a dead end. Cheap, so it runs first: a broken path is
+  # reported before the flake work below spends minutes finding nothing else.
+  "$root/scripts/check-docs.sh"
+
   # The rebuild refuses an identity that is not the account running it, and that
   # guard is callable without root. Prove each refusal shape here, before any
   # configuration is evaluated.

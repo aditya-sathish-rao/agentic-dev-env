@@ -1,0 +1,41 @@
+name: gitleaks
+
+# Secrets are their own failure, separate from the format, lint and evaluation
+# gate in checks.yml: a leak should fail the pull request even when the rest of
+# the tree is fine, and a leak report should never be buried in another job's log.
+# The scanner's rules and every allowed finding live in .gitleaks.toml.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # On a pull_request event the action lists the pull request's commits through
+  # the API to work out the range to scan. Without this it fails with
+  # "Resource not accessible by integration" before scanning anything.
+  pull-requests: read
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The action scans the commit range of this push or pull request, so it
+          # needs the history that range spans, not a single-commit checkout.
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The action installs the scanner itself, so name the version instead of
+          # taking its default. This is the version the proof in the pull request
+          # ran, and the version nixpkgs pins for a local `gitleaks`.
+          GITLEAKS_VERSION: 8.30.1
+          # The job fails on a leak; it does not need to write to the pull request
+          # too. The findings land in the job summary and the uploaded SARIF.
+          GITLEAKS_ENABLE_COMMENTS: "false"

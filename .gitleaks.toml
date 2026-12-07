@@ -1,0 +1,18 @@
+# Gitleaks configuration for this repository, read by
+# .github/workflows/gitleaks.yml in CI and by `gitleaks detect` locally.
+#
+# The ruleset comes from the pinned scanner version, never from this file:
+# extending the built-in config keeps the scanner upgrade as the one place the
+# rules change. Add an allowlist entry here only after reading the finding and
+# deciding it is not a credential, and say in its `description` why.
+[extend]
+useDefault = true
+
+# A test fixture, not a credential. nix/crew-sandbox/checks/model.sh sent
+# `Authorization: Bearer not-the-guest` to the model gateway to prove it refuses
+# the wrong token. The file was deleted in 374cf0a, so the finding survives only
+# in history; the placeholder value could never have authenticated anything.
+[[allowlists]]
+description = "Wrong-token placeholder from a deleted gateway test"
+regexTarget = "secret"
+regexes = ['''^not-the-guest$''']

@@ -475,7 +475,7 @@ flowchart TD
 
     PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on macOS"]
     CI --> DEV["nix develop --impure --command<br/>./.githooks/check --all"]
-    DEV --> ALL["Every tracked file,<br/>the identity guard tests,<br/>and a flake evaluation"]
+    DEV --> ALL["Every tracked file,<br/>the identity and doc checks,<br/>and a flake evaluation"]
 ```
 
 ```bash
@@ -484,7 +484,7 @@ flowchart TD
 ```
 
 - `--staged` leaves unstaged hunks in a partially staged file out of the commit.
-- `--all` also runs the identity guard tests and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
+- `--all` also runs the identity guard tests, checks that every doc link and repo path resolves, and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
 - CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `./rebuild.sh` has installed anything.
 - `rebuild.sh` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
 
@@ -558,6 +558,7 @@ rebuild.sh            the only entry point: fresh machine, or re-apply changes (
 .githooks/check       formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
 tests/                identity guard checks run by check --all
+scripts/check-docs.sh doc links and repo paths resolve; run by check --all
 .github/workflows/    CI that runs check --all on macOS
 .stylua.toml          Lua formatting style shared with the StyLua extension
 selene.toml           Lua lint rules (.selene/vim.yml defines Neovim globals)

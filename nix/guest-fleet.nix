@@ -28,37 +28,22 @@ let
   # live beside the code.
   firstmate = "${config.home.homeDirectory}/firstmate";
 
-  # The gateway is the host's, reached over the Lima shared network. The guest's
-  # firewall opens only this port and the egress proxy's.
-  gateway = "http://host.lima.internal:3130/model";
 in
 {
   # herdr arrives through `extraPackages` in flake.nix, not here: the guest module
   # is explicit that the fleet's tools come from the consumer, so this module names
   # no tool set of its own.
 
-  # The model files are generated rather than linked, so the provider and model are
-  # declared in personal.nix and nowhere else. The key is the guest's own token,
-  # which the host proxy created inside the VM; the real model key never enters it.
+  # The guest's `.pi/agent/models.json` and `settings.json` are declared in
+  # `nix/guest-pi.nix` and nowhere else: that module `mkForce`s them so they name
+  # the model personal.nix declares rather than crew-sandbox's DeepSeek default.
+  # Defining them here too would be dead weight, because mkForce replaces the
+  # whole entry and the copy here never rendered.
   #
   # The first mate's dispatch config and supervision pins are generated from
   # personal.nix for the same reason.
   home = {
     file = {
-      ".pi/agent/models.json".text = builtins.toJSON {
-        "$schema" = "https://pi.dev/schemas/models.schema.json";
-        providers.${personal.model.provider} = {
-          api = "openai-completions";
-          baseUrl = gateway;
-          apiKey = "!cat /etc/crew-model-token";
-        };
-      };
-      ".pi/agent/settings.json".text = builtins.toJSON {
-        "$schema" = "https://pi.dev/schemas/settings.schema.json";
-        defaultProvider = personal.model.provider;
-        defaultModel = personal.model.name;
-        defaultThinkingLevel = personal.model.thinkingLevel;
-      };
       "firstmate/config/crew-dispatch.json".text = builtins.toJSON {
         shared_quota = true;
         default = [

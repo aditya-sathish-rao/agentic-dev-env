@@ -15,11 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - name: Check documentation drift
-        # The --all mode of the hook runs this too. As its own step a dead link or
-        # a missing repo path is reported in seconds, before the flake work.
-        run: ./scripts/check-docs.sh
       - name: Run checks
+        # The hook's --all mode runs scripts/check-docs.sh before the flake work, so
+        # this is the one place CI starts it. A separate step would be a second call
+        # site for the same behavior, in a different environment, saving no time.
         # identity.nix reads the environment, so pin it explicitly for the runner user
         run: |
           export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$(id -un)}"

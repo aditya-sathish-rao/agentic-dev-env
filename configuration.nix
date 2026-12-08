@@ -69,17 +69,48 @@ in
       # tap up at `Taps/<user>/homebrew-<repo>`. A key without the `homebrew-`
       # prefix puts the pinned tree in a directory `brew` never reads, which is
       # why an immutable tap must be declared as it is cloned.
+      #
+      # This is the only declaration of the tap. Do not also add it to
+      # `homebrew.taps`: that would be a second owner, and the Brewfile line can
+      # clone the network tap over the pinned one. See ADR-0015.
       "automic-vault/homebrew-isotopes" = automic-vault-tap-src;
     };
   };
 
-  # Prefix setup fixes the top-level Homebrew directories, but stale nested locks
-  # under var/homebrew can still belong to an earlier user. Bundle runs as
-  # homebrew.user, so restore ownership before it tries to install.
-  system.activationScripts.setup-homebrew.text = lib.mkAfter ''
-    /usr/sbin/chown -R ${lib.escapeShellArg config.homebrew.user} \
-      ${lib.escapeShellArg (config.homebrew.prefix + "/var/homebrew")}
-  '';
+  system.activationScripts.setup-homebrew.text = lib.mkMerge [
+    (lib.mkBefore ''
+      # Converge the one state nix-homebrew's immutable branch cannot start from.
+      # While `mutableTaps` was true, activation left a real Library/Taps
+      # directory. The immutable branch synthesizes Taps as one store symlink and
+      # its generated setup script aborts if a real directory is in the way, so
+      # without this the first rebuild after the switch fails before Homebrew
+      # runs. `autoMigrate` does not cover it: that only fires when a Homebrew
+      # nix-homebrew did not install occupies Library/Homebrew, and it keeps
+      # Library/Taps by design. Move the old directory aside once, keeping every
+      # tap a human put there; the second run finds the store symlink and does
+      # nothing. See ADR-0015.
+      _taps=${lib.escapeShellArg (config.homebrew.prefix + "/Library/Taps")}
+      _taps_is_pinned=false
+      if [ -L "$_taps" ] && [[ "$(${pkgs.coreutils}/bin/readlink -f "$_taps")" == ${builtins.storeDir}/* ]]; then
+        _taps_is_pinned=true
+      fi
+      if [ -e "$_taps" ] && [ "$_taps_is_pinned" = false ]; then
+        _aside="$_taps.pre-nix-darwin"
+        if [ -e "$_aside" ]; then
+          _aside="$_aside.$(/bin/date +%Y%m%dT%H%M%S)"
+        fi
+        /bin/mv "$_taps" "$_aside"
+        echo >&2 "setup-homebrew: moved the pre-nix-darwin taps to $_aside"
+      fi
+    '')
+    # Prefix setup fixes the top-level Homebrew directories, but stale nested
+    # locks under var/homebrew can still belong to an earlier user. Bundle runs
+    # as homebrew.user, so restore ownership before it tries to install.
+    (lib.mkAfter ''
+      /usr/sbin/chown -R ${lib.escapeShellArg config.homebrew.user} \
+        ${lib.escapeShellArg (config.homebrew.prefix + "/var/homebrew")}
+    '')
+  ];
 
   homebrew = {
     enable = true;
@@ -91,16 +122,24 @@ in
       # because activation no longer prunes. See ADR-0006.
       cleanup = "none";
       # No network and no version drift: activation installs what is missing and
-      # leaves every installed version where it is. A Homebrew bump is a flake
-      # update of the tap input, its flake.lock diff reviewed, then a rebuild.
+      # leaves every installed version where it is. `upgrade = false` makes
+      # nix-darwin pass `--no-upgrade`, and Homebrew bundle then skips an installed
+      # cask before `--force` is ever consulted, so a tap bump alone does not
+      # reach the app. The lock owns the tap source, not the running version.
+      #
+      # A tap bump is a flake update, the flake.lock diff reviewed, a rebuild,
+      # and then one command by hand:
+      #   brew upgrade --cask automic-vault/isotopes/automic-vault    # tap is newer
+      #   brew reinstall --cask automic-vault/isotopes/automic-vault  # force it
+      # The cask is `auto_updates true`, so the app can also move itself outside
+      # this lock entirely. See ADR-0015.
       autoUpdate = false;
       upgrade = false;
       extraFlags = [ "--force" ];
     };
 
-    taps = [
-      "automic-vault/isotopes"
-    ];
+    # The tap is NOT declared here: nix-homebrew owns it in the block above.
+    # A second declaration can clone the network tap over the pinned one.
     brews = [
       # herdr is NOT here: it is pinned in nix/crew-tools, so the guest can run the
       # same bytes without Homebrew. An existing Homebrew herdr is left alone by

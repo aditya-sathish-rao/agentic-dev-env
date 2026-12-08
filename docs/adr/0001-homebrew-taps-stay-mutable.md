@@ -1,6 +1,6 @@
 # 0001. Homebrew taps stay mutable
 
-- Status: Accepted
+- Status: Superseded by [ADR-0015](0015-homebrew-taps-are-immutable.md)
 - Date: 2026-11-16
 
 ## Context

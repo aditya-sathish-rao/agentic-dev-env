@@ -143,140 +143,6 @@
       primary = mkDarwin "primary" ./primary.nix;
       mini = mkDarwin "mini" ./mini.nix;
 
-      # The host services and the guest must name the same provider. They are two
-      # separate configurations, so nothing but this check stops them drifting
-      # apart again. It reads the settled values, not the inputs: the guest's
-      # rendered JSON and the flags launchd would actually be given.
-      #
-      # Read the guest's rendered pi files defensively: if the override is gone the
-      # module ships `source` instead of `text`, and home-manager leaves `text` null.
-      # A missing attribute here would surface as an opaque evaluation error rather
-      # than this check's own message.
-      guestFileText =
-        name:
-        let
-          text = guestHome.config.home.file.${name}.text or null;
-        in
-        if builtins.isString text then text else "";
-      guestModels =
-        let
-          text = guestFileText ".pi/agent/models.json";
-        in
-        if text == "" then { } else builtins.fromJSON text;
-      guestSettings =
-        let
-          text = guestFileText ".pi/agent/settings.json";
-        in
-        if text == "" then { } else builtins.fromJSON text;
-      # A missing provider is the drift this check exists to catch. Defaulting to an
-      # empty set makes the comparisons below false, so the check fails with its own
-      # message instead of an "attribute does not exist" evaluation error.
-      guestProvider = guestModels.providers.${personal.model.provider} or { };
-      proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
-      brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
-      hasFlag =
-        args: flag: value:
-        nixpkgs.lib.hasInfix "--${flag} ${value}" (nixpkgs.lib.concatStringsSep " " args);
-      # The value that follows a flag in a settled argument list, or null when the
-      # flag is absent. `hasFlag` cannot serve here: the broker's allowlist is a store
-      # path, so the value nobody can name in advance is the one worth asserting.
-      flagValue =
-        args: flag:
-        let
-          index = nixpkgs.lib.lists.findFirstIndex (arg: arg == "--${flag}") null args;
-        in
-        if index == null then null else builtins.elemAt args (index + 1);
-      # The repository allowlist compiled into `crew-sandbox broker`
-      # (internal/allowlist/repos-allow.example). A machine still on it mints for a
-      # repository nobody owns, so it is the value the check below refuses.
-      exampleBrokerRepos = [ "crew-broker" ];
-      brokerRepos = personal.githubApp.repos or [ ];
-      brokerReposAllow = flagValue brokerArgs "repos-allow";
-      brokerInstallation = flagValue brokerArgs "installation";
-      brokerInstallationId = personal.githubApp.installationId or "";
-      # A GitHub repository is an `owner/name` pair and the broker compares it
-      # exactly, so a bare name or a leftover `<owner>/<repo>` placeholder can never
-      # match a real repository.
-      brokerRepoShaped = repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null;
-      # personal.nix is gitignored, so CI and a fresh clone evaluate the loader's
-      # generic defaults, where the App id is still a placeholder. The wiring
-      # assertions hold either way; the ones about the operator's own policy bind
-      # only once the App id is real.
-      brokerConfigured = !(builtins.elem "githubApp.id" personal._placeholders);
-      brokerPolicySet =
-        !brokerConfigured
-        || (
-          brokerRepos != [ ] && brokerRepos != exampleBrokerRepos && builtins.all brokerRepoShaped brokerRepos
-        );
-      # The guest's toolchain gate asserts each of these resolves under /nix/store, so
-      # a tool that arrives from the distribution fails rather than passing quietly.
-      guestToolNames = map (p: p.name) guestHome.config.home.packages;
-      hasGuestTool = name: builtins.any (n: nixpkgs.lib.hasPrefix "${name}-" n) guestToolNames;
-      miniHomebrewStateOwner =
-        let
-          cfg = mini.config;
-          setup = cfg.system.activationScripts.setup-homebrew.text;
-        in
-        nixpkgs.lib.hasInfix ("/usr/sbin/chown -R " + nixpkgs.lib.escapeShellArg cfg.homebrew.user) setup
-        && nixpkgs.lib.hasInfix (nixpkgs.lib.escapeShellArg (cfg.homebrew.prefix + "/var/homebrew")) setup;
-      modelWiringCorrect =
-        (guestProvider.api or null) == "openai-completions"
-        && (guestProvider.baseUrl or null) == "http://host.lima.internal:3130/model"
-        && (guestProvider.apiKey or null) == "!cat /etc/crew-model-token"
-        && (guestSettings.defaultProvider or null) == personal.model.provider
-        && (guestSettings.defaultModel or null) == personal.model.name
-        && (guestSettings.defaultThinkingLevel or null) == personal.model.thinkingLevel
-        && hasFlag proxyArgs "model-upstream" personal.model.upstream
-        && hasFlag proxyArgs "model-key-env" personal.model.keySecret
-        && hasFlag brokerArgs "app-id" personal.githubApp.id
-        # The broker's policy comes from personal.nix too. `--repos-allow` must be
-        # passed at all, or the broker falls back to the embedded example, and the
-        # installation the tokens are minted for must be the operator's.
-        && brokerReposAllow != null
-        && brokerInstallation == brokerInstallationId
-        && brokerPolicySet
-        # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
-        && hasGuestTool "pi"
-        && hasGuestTool "git"
-        && hasGuestTool "gh"
-        && hasGuestTool "herdr";
-      # Every target is evaluated, not just the ones this machine runs. A host file
-      # that names a target whose modules no longer evaluate should fail here rather
-      # than on the machine it names.
-      #
-      # The placement is pinned rather than derived from the modules, because it is
-      # the decision docs/host-split-plan.md records; a host file silently losing a
-      # target is exactly the drift this catches.
-      hosts = {
-        inherit primary mini;
-      };
-      targetsOf = host: hosts.${host}.config.crew.targets;
-      expectedTargets = {
-        # The laptop: the crew runs in the operator's own account.
-        primary = [ "host" ];
-        # The mini: the host crew uses the operator's account; the guest supplies
-        # the isolation boundary.
-        mini = [
-          "host"
-          "vm"
-        ];
-      };
-      allTargets = nixpkgs.lib.unique (nixpkgs.lib.concatMap targetsOf (builtins.attrNames hosts));
-      knownTargets = [
-        "host"
-        "vm"
-      ];
-      targetsCorrect =
-        # Every named target is one the option knows about.
-        builtins.all (t: builtins.elem t knownTargets) allTargets
-        # Each host runs exactly the placement the plan records.
-        && builtins.all (host: targetsOf host == expectedTargets.${host}) (builtins.attrNames hosts)
-        # The guest's home config is what the `vm` target runs, so it must evaluate
-        # whenever any host claims that target.
-        && (
-          !(builtins.elem "vm" allTargets)
-          || (guestHome.config.home.activationPackage.drvPath or null) != null
-        );
     in
     {
       # Same tools the checks need, so CI does not pick them up from a runner's
@@ -314,85 +180,22 @@
         inherit primary mini;
       };
 
-      # A buildable assertion, so `nix flake check` and the pre-commit hook fail
-      # when the host and guest stop naming the same provider. The failure is a
-      # build-time `exit 1` with a readable message rather than a `throw`, because a
-      # throw during evaluation surfaces as an opaque "attribute does not exist".
+      # Every invariant the flake asserts, one derivation per clause and one
+      # message per failure; see checks/default.nix and checks/invariants.nix.
+      # Only a Darwin system defines checks: the guest's gate runs inside the VM.
       checks = forAllSystems (
         systemPkgs: system:
-        nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-          crew-sandbox-model-wiring = systemPkgs.runCommand "agentic-dev-env-crew-sandbox-model-wiring" { } (
-            if modelWiringCorrect then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "crew-sandbox model wiring does not match personal.nix:" >&2
-                echo "  the host gateway and the guest's pi config must name the same provider," >&2
-                echo "  model and upstream. See nix/guest-pi.nix and personal.nix." >&2
-                echo "  The token broker takes its policy from personal.nix as well: list each" >&2
-                echo "  repository it may mint a token for as githubApp.repos = [ \"owner/name\" ]," >&2
-                echo "  and pin the App installation with githubApp.installationId." >&2
-                echo "  An empty list, or the example's crew-broker, means the policy was" >&2
-                echo "  never filled in." >&2
-                exit 1
-              ''
-          );
-
-          # The targets are a placement decision, so a host file that loses one
-          # fails here. This is the check that catches a module gated on the wrong
-          # target.
-          crew-targets = systemPkgs.runCommand "agentic-dev-env-crew-targets" { } (
-            if targetsCorrect then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "crew.targets does not match the modules each host imports:" >&2
-                echo "  primary: ${builtins.toJSON (targetsOf "primary")}" >&2
-                echo "  mini:    ${builtins.toJSON (targetsOf "mini")}" >&2
-                echo "  the 'vm' target must leave the guest's home config evaluating." >&2
-                exit 1
-              ''
-          );
-
-          homebrew-state-owner = systemPkgs.runCommand "agentic-dev-env-homebrew-state-owner" { } (
-            if miniHomebrewStateOwner then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "mini Homebrew activation must restore var/homebrew ownership before bundle runs." >&2
-                exit 1
-              ''
-          );
-
-          # nixpkgs' darwin grammar bindings each name their parser dependency as
-          # the bare string "parser" until fixGrammarDylibs rewrites them, so every
-          # binding resolves against whichever grammar loaded first. It only shows
-          # with two grammars in one process, which a build-only gate cannot see:
-          # this imports four. See ADR-0013.
-          graphify-grammars-load =
-            systemPkgs.runCommand "agentic-dev-env-graphify-grammars-load"
-              {
-                nativeBuildInputs = [
-                  (import ./nix/crew-tools/default.nix { pkgs = systemPkgs; }).graphify.env
-                ];
-              }
-              ''
-                python3 - <<'PY'
-                from importlib.metadata import version
-                import tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust
-                for mod in (tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust):
-                    assert mod.language() is not None, mod.__name__
-                print("graphifyy", version("graphifyy"))
-                PY
-                mkdir -p $out
-              '';
-        }
+        nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+          import ./checks {
+            pkgs = systemPkgs;
+            inherit
+              guestHome
+              personal
+              primary
+              mini
+              ;
+          }
+        )
       );
     };
 }

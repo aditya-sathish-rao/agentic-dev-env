@@ -72,8 +72,8 @@
         inherit inputs;
         personal = guestPersonal;
       };
-      primary = mkDarwin "primary" ./primary.nix;
-      mini = mkDarwin "mini" ./mini.nix;
+      primary = mkDarwin "primary" ./hosts/primary/default.nix;
+      mini = mkDarwin "mini" ./hosts/mini/default.nix;
     in
     {
       # Same tools the checks need, so CI does not read them from a registry.

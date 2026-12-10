@@ -1,6 +1,6 @@
 # The headless Mac mini that runs the crew.
 #
-# It imports the same base as primary.nix, so the two machines stay identical
+# It imports the same base as hosts/primary/default.nix, so the two machines stay identical
 # until something actually differs. What differs is that nobody sits at this
 # machine: the crew runs in the operator's account and in the Lima guest.
 #
@@ -20,11 +20,11 @@
 }:
 {
   imports = [
-    ./configuration.nix
-    ./tailscale.nix
-    ./crew-targets.nix
-    ./crew-sandbox.nix
-    ./home-manager.nix
+    ../../configuration.nix
+    ../../tailscale.nix
+    ../../crew-targets.nix
+    ../../crew-sandbox.nix
+    ../../home-manager.nix
     headless.darwinModules.default
   ];
 

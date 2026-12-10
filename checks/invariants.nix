@@ -161,6 +161,179 @@ let
   miniHomebrewSetup = mini.config.system.activationScripts.setup-homebrew.text;
   miniHomebrewUser = mini.config.homebrew.user;
   miniHomebrewStateDir = mini.config.homebrew.prefix + "/var/homebrew";
+
+  # --- option-descriptions ------------------------------------------------------
+  #
+  # No option ships without a description: it is the only thing a reader of the
+  # generated manual, or of the evaluated option tree, can see, and an option
+  # nobody explained is a trap.
+  #
+  # Two enumerations, so neither can be survived by adding a file:
+  #
+  #   1. Evaluation. Every option the three configurations actually build is read
+  #      from the merged option tree, and each option declared by a file under this
+  #      repo must carry a non-empty description. Options that input flakes
+  #      (nix-darwin, home-manager, crew-sandbox) declare are skipped: they are not
+  #      this repo's to describe.
+  #   2. The tree walk. Every `.nix` file in this repo except this `checks/`
+  #      directory is read, and a file whose text names `mkOption` or
+  #      `mkEnableOption` must appear in some evaluated option's declarations.
+  #      That is what makes a new module file impossible to miss: a file nobody
+  #      imports fails its own row instead of quietly never being checked.
+  #
+  # The description is read from the merged option, not from each declaration: a
+  # description set for an option describes that option, whichever of its
+  # declaring files sets it.
+  sourceRoot = toString ../.;
+  # The check machinery is not configuration: its own source names `mkOption` in
+  # the scan below, and it declares no option for anyone to edit.
+  unscannedDirs = [
+    "checks"
+    ".git"
+    ".direnv"
+    "result"
+  ];
+  nixFilesIn =
+    dir: relative:
+    let
+      entries = builtins.readDir dir;
+    in
+    lib.concatMap (
+      name:
+      let
+        kind = entries.${name};
+      in
+      if kind == "directory" then
+        (
+          if builtins.elem name unscannedDirs then
+            [ ]
+          else
+            nixFilesIn (dir + "/${name}") (relative ++ [ name ])
+        )
+      else if kind == "regular" && lib.hasSuffix ".nix" name then
+        let
+          text = builtins.readFile (dir + "/${name}");
+        in
+        [
+          {
+            file = lib.concatStringsSep "/" (relative ++ [ name ]);
+            declaresOptions = lib.hasInfix "mkOption" text || lib.hasInfix "mkEnableOption" text;
+          }
+        ]
+      else
+        [ ]
+    ) (builtins.attrNames entries);
+  optionDeclaringFiles = map (file: file.file) (
+    builtins.filter (file: file.declaresOptions) (nixFilesIn ../. [ ])
+  );
+
+  # The options of one configuration, flattened. A submodule's own options live
+  # under its type, not under the outer option, so they are walked too: through a
+  # submodule's modules, and through a container (`attrsOf`, `listOf`, ...) to the
+  # type it holds. Some types nest themselves (`types.anything` recurses), so the
+  # walk is depth-limited; option trees a person writes are far shallower.
+  containerTypes = [
+    "attrsOf"
+    "lazyAttrsOf"
+    "listOf"
+    "nonEmptyListOf"
+    "nullOr"
+    "either"
+  ];
+  nestedOptionsOf =
+    depth: prefix: type:
+    if depth <= 0 || !(builtins.isAttrs type) then
+      [ ]
+    else if (type.name or "") == "submodule" then
+      optionsOf (depth - 1) prefix (type.getSubOptions prefix)
+    else if
+      builtins.elem (type.name or "") containerTypes && builtins.isAttrs (type.nestedTypes or null)
+    then
+      lib.concatMap (nestedOptionsOf (depth - 1) prefix) (builtins.attrValues type.nestedTypes)
+    else
+      [ ];
+  optionsOf =
+    depth: prefix: attrs:
+    lib.concatMap (
+      name:
+      let
+        value = attrs.${name};
+      in
+      if !(builtins.isAttrs value) || name == "_module" then
+        [ ]
+      else if (value._type or "") == "option" then
+        [
+          {
+            path = lib.concatStringsSep "." (prefix ++ [ name ]);
+            declarations = value.declarations or [ ];
+            hasDescription = builtins.isString (value.description or null) && value.description != "";
+          }
+        ]
+        ++ nestedOptionsOf depth (prefix ++ [ name ]) (value.type or null)
+      else
+        optionsOf depth (prefix ++ [ name ]) value
+    ) (builtins.attrNames attrs);
+  allOptions = lib.concatMap (config: optionsOf 5 [ ] config.options) [
+    primary
+    mini
+    guestHome
+  ];
+  # An option can be declared in a file that another host imports too, so it
+  # appears once per evaluated configuration. It is the same option: keep one row.
+  localOptions = lib.attrValues (
+    lib.listToAttrs (
+      map
+        (option: lib.nameValuePair "${option.path}|${lib.concatStringsSep "," option.localFiles}" option)
+        (
+          builtins.filter (option: option.localFiles != [ ]) (
+            map (
+              option:
+              option
+              // {
+                localFiles = lib.unique (
+                  builtins.concatMap (
+                    declaration:
+                    let
+                      prefix = sourceRoot + "/";
+                    in
+                    if lib.hasPrefix prefix declaration then [ (lib.removePrefix prefix declaration) ] else [ ]
+                  ) option.declarations
+                );
+              }
+            ) allOptions
+          )
+        )
+    )
+  );
+  coveredFiles = lib.unique (builtins.concatMap (option: option.localFiles) localOptions);
+  # A declaration position can name a module file (crew-targets.nix) or the
+  # directory that holds its default.nix, so compare without the extension and
+  # let a covered directory cover the files below it.
+  isCovered =
+    file:
+    let
+      normalize = lib.removeSuffix ".nix";
+    in
+    builtins.any (
+      covered: normalize covered == normalize file || lib.hasPrefix (normalize covered + "/") file
+    ) coveredFiles;
+  uncoveredFiles = builtins.filter (file: !(isCovered file)) optionDeclaringFiles;
+  # A clause becomes a derivative name and is reached as `.#checks.<system>.<name>`,
+  # where a dot would be read as another attribute in the path. Flatten both the
+  # dots of an option path and the slashes of a file path before sanitizing.
+  clauseName = text: lib.strings.sanitizeDerivationName (lib.replaceStrings [ "." ] [ "-" ] text);
+  optionDescriptionRow =
+    option:
+    row "option-descriptions" (clauseName option.path) {
+      ok = option.hasDescription;
+      msg = "the option `${option.path}` declared in ${lib.concatStringsSep ", " option.localFiles} has no description; add one to its mkOption.";
+    };
+  uncoveredFileRow =
+    file:
+    row "option-descriptions" ("unimported-" + clauseName (lib.removeSuffix ".nix" file)) {
+      ok = false;
+      msg = "${file} names an option but no evaluated configuration imports it, so its option descriptions would never be checked; import it from a host or delete it.";
+    };
 in
 [
   # The guest reaches the model only through the host gateway: its provider is
@@ -258,3 +431,5 @@ in
     msg = "the mini's Homebrew activation text no longer covers ${miniHomebrewStateDir}.";
   })
 ]
+++ map optionDescriptionRow localOptions
+++ map uncoveredFileRow uncoveredFiles

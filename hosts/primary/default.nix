@@ -5,10 +5,10 @@
 { identity, ... }:
 {
   imports = [
-    ../../configuration.nix
-    ../../tailscale.nix
-    ../../crew-targets.nix
-    ../../crew-sandbox.nix
+    ../../modules/darwin/configuration.nix
+    ../../modules/darwin/tailscale.nix
+    ../../modules/darwin/crew-targets.nix
+    ../../modules/darwin/crew-sandbox.nix
     ../../home-manager.nix
   ];
 

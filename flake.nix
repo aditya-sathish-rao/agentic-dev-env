@@ -74,6 +74,14 @@
       };
       primary = mkDarwin "primary" ./hosts/primary/default.nix;
       mini = mkDarwin "mini" ./hosts/mini/default.nix;
+      # The add-a-machine template, built as a host so checks/ can evaluate it and
+      # a template that no longer imports what exists fails the gate instead of
+      # rotting quietly. It is not a darwinConfiguration: it is nobody's machine,
+      # and no output names it. The name handed to the builder is `primary`
+      # because modules/home/home.nix links home/.agents/skills-<hostName>, and the
+      # template has no skills directory of its own; everything a new host gets
+      # from this repository is still evaluated.
+      template = mkDarwin "primary" ./hosts/_template/default.nix;
     in
     {
       # Same tools the checks need, so CI does not read them from a registry.
@@ -173,6 +181,7 @@
               guestPersonal
               primary
               mini
+              template
               ;
           }
         )

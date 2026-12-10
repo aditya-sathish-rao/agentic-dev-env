@@ -15,6 +15,7 @@
   guestPersonal,
   primary,
   mini,
+  template,
 }:
 let
   inherit (pkgs) lib;
@@ -27,6 +28,7 @@ let
       guestPersonal
       primary
       mini
+      template
       ;
   };
 

@@ -14,6 +14,7 @@
   guestPersonal,
   primary,
   mini,
+  template,
 }:
 let
   row =
@@ -152,6 +153,42 @@ let
     row "crew-targets" "placement-${host}" (
       expectEq "the ${host} host's crew.targets" expectedTargets.${host} (targetsOf host)
     );
+
+  # --- add-a-machine-template ---------------------------------------------------
+  #
+  # hosts/_template/default.nix is what a third machine is copied from, so it is
+  # evaluated here rather than only read: a template nobody evaluates rots
+  # silently, and the person who finds out is the one copying it. The host name it
+  # is built under is flake.nix's business; these rows read the result.
+  templateDrvPath = template.config.system.build.toplevel.drvPath;
+  templateText = builtins.readFile ../hosts/_template/default.nix;
+  # A template that carries a personal value copies it onto every machine made
+  # from it, into a public repository. These are the three kinds it must never
+  # name: a repository, a hostname, and a secret. The value belongs in
+  # personal.nix, or in that machine's own personal.<host>.nix overlay.
+  templateForbidden = [
+    {
+      clause = "no-repository";
+      needle = "github.com";
+      what = "a repository";
+    }
+    {
+      clause = "no-hostname";
+      needle = "networking.hostName";
+      what = "a hostname";
+    }
+    {
+      clause = "no-secret";
+      needle = "keySecret";
+      what = "a vault secret";
+    }
+  ];
+  templateTextRow =
+    forbid:
+    row "add-a-machine-template" forbid.clause {
+      ok = !(lib.hasInfix forbid.needle templateText);
+      msg = "hosts/_template/default.nix names ${forbid.what} (${forbid.needle}), so every machine copied from it would carry that value; keep it in personal.nix or personal.<host>.nix.";
+    };
 
   # --- homebrew-state-owner -----------------------------------------------------
   #
@@ -420,6 +457,17 @@ in
       !(builtins.elem "vm" allTargets)
       || (guestHome.config.home.activationPackage.drvPath or null) != null;
     msg = "a host claims the vm target, but the guest's home configuration does not evaluate.";
+  })
+]
+++ map templateTextRow templateForbidden
+++ [
+  # A template that stops evaluating is the failure this check exists for: the
+  # error names the module or option that moved, and this row fails rather than
+  # reporting nothing. It forces the whole system derivation, not only the option
+  # tree, so a broken home-manager option is caught here too.
+  (row "add-a-machine-template" "evaluates" {
+    ok = lib.hasPrefix "/nix/store/" templateDrvPath;
+    msg = "hosts/_template/default.nix did not evaluate to a system derivation, so a machine copied from it cannot be built; the evaluation error above names the module or option that moved.";
   })
 
   (row "homebrew-state-owner" "chown-user" {

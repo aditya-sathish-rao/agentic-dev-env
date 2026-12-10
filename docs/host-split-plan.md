@@ -24,7 +24,7 @@ primary.nix          this machine: imports the shared base, holds what is only t
 mini.nix             the mini: imports the shared base, holds what is only true there
 crew-targets.nix     shared: the crew.targets option, which places the crew stack
 crew-sandbox.nix     shared: the proxy and broker services, gated on crew.targets
-nix/guest-fleet.nix  the `vm` target: the guest's firstmate clone, herdr and alias
+modules/guest/      the `vm` target: the guest's firstmate clone, herdr and alias
 home-manager.nix     shared: which user gets which home configuration
 configuration.nix    shared: system base (macOS defaults, Homebrew, fonts, Tailscale)
 home.nix             shared: user base (packages, links, shell, launchd)

@@ -1,7 +1,7 @@
 # The guest's user environment, evaluated for Linux and built inside the VM: this
 # Mac has no Linux builder, and the guest has its own Nix.
 #
-# `nix/guest-pi.nix` overrides the two pi files crew-sandbox ships, so the guest's
+# `modules/guest/guest-pi.nix` overrides the two pi files crew-sandbox ships, so the guest's
 # provider and model come from personal.nix rather than the module's DeepSeek
 # default. Without it the gateway would forward to a vendor the operator may no
 # longer hold a key for.
@@ -19,8 +19,8 @@ inputs.home-manager.lib.homeManagerConfiguration {
   inherit pkgs;
   modules = [
     inputs.crew-sandbox.homeManagerModules.default
-    ../nix/guest-pi.nix
-    ../nix/guest-fleet.nix
+    ../modules/guest/guest-pi.nix
+    ../modules/guest/guest-fleet.nix
   ];
   extraSpecialArgs = {
     inherit personal;

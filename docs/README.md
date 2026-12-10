@@ -423,7 +423,7 @@ What the definition and the two host services guarantee, and what each gate re-p
   real key.
 
   Both halves come from `personal.nix`: `crew-sandbox.nix` passes `model.upstream` and
-  `model.keySecret` to the host services, and `nix/guest-pi.nix` renders the guest's
+  `model.keySecret` to the host services, and `modules/guest/guest-pi.nix` renders the guest's
   `models.json` and `settings.json` from `model.provider`, `model.name` and
   `model.thinkingLevel`. `checks.aarch64-darwin.crew-sandbox-model-wiring` reads the settled
   values from both and fails when they disagree, so the two cannot drift apart again. The

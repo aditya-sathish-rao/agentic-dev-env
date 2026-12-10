@@ -306,7 +306,7 @@ broker = {
 
 ### B7: Remove the duplicate guest model files
 
-- **Files:** `nix/guest-fleet.nix`
+- **Files:** `modules/guest/guest-fleet.nix`
 - **Size:** S
 - **Problem:** `guest-fleet.nix` and `guest-pi.nix` both define `.pi/agent/models.json` and
   `settings.json`; `mkForce` makes `guest-pi.nix` win, so the other copy is dead.
@@ -314,7 +314,7 @@ broker = {
 
 ### B8: Verify firstmate self-update is really off in the guest
 
-- **Files:** `nix/guest-fleet.nix`
+- **Files:** `modules/guest/guest-fleet.nix`
 - **Size:** S
 - **Problem:** the module removes `origin` but adds an `upstream` remote; it is unverified
   whether `/updatefirstmate` fetches from it.

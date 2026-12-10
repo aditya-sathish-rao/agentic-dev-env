@@ -138,7 +138,7 @@ transcribe,update}.md` and a `.graphify_version` stamp. 10 files, 124 KB, and th
 
 ### The guest
 
-`nix/guest-fleet.nix` has no `skills` entry today, and `flake.nix`'s `guestHome` names only
+`modules/guest/guest-fleet.nix` has no `skills` entry today, and `flake.nix`'s `guestHome` names only
 `crew-sandbox`, `guest-pi.nix` and `guest-fleet.nix`, so nothing links `home/.agents/skills`
 into the VM. That is the gap [adding-a-skill.md](adding-a-skill.md) already records. This change
 closes it for one skill.
@@ -303,7 +303,7 @@ agents` is skill-only, so it cannot write into a project's `AGENTS.md`.
    (`~/.pi/agent/AGENTS.md`, `~/.claude/`, Copilot's `AGENTS.md`), so it costs one paragraph,
    not a per-project file. Firstmate's own `AGENTS.md` needs nothing: the first mate reads the
    same global file, and its tracked tree stays untouched.
-5. **`nix/guest-fleet.nix`** - link `home/.agents/skills/graphify` into the guest as
+5. **`modules/guest/guest-fleet.nix`** - link `home/.agents/skills/graphify` into the guest as
    `".agents/skills/graphify"` with `recursive = true`, so crewmates in the VM get the same
    skill. The binary arrives through the existing `extraPackages` with no edit.
 6. **`.githooks/check`** - a version check: the vendored `.graphify_version` must equal the

@@ -75,8 +75,8 @@ let
   # instead of an "attribute does not exist" evaluation error.
   guestProvider = guestModels.providers.${guestPersonal.model.provider} or { };
 
-  # The gateway nix/guest-pi.nix builds. It is spelled out rather than imported so
-  # this row catches a guest file that moved off it.
+  # The gateway modules/guest/guest-pi.nix builds. It is spelled out rather than
+  # imported so this row catches a guest file that moved off it.
   gatewayUrl = "http://host.lima.internal:3130/model";
 
   # The guest is built from one host's merged values, so the services it must

@@ -83,6 +83,64 @@
         }
       );
 
+      # The commands a person runs, as flake apps rather than a justfile: a fresh
+      # machine has nix and nothing else, so the runner adds no tool to install
+      # and no second copy of a command to keep in step.
+      #
+      # Each app is a thin wrapper around the script or nix invocation that
+      # already owns the behaviour, so the app cannot drift from it. The checkout
+      # is resolved when the app runs, not when it is built: the app is executed
+      # from the store copy of this flake, while every one of these has to act on
+      # the working tree the person is standing in.
+      apps = forAllSystems (
+        systemPkgs: _:
+        nixpkgs.lib.mapAttrs
+          (
+            name: command:
+            let
+              runner = systemPkgs.writeShellApplication {
+                inherit name;
+                # git resolves the checkout; it is the only thing the wrapper
+                # itself calls.
+                runtimeInputs = [ systemPkgs.git ];
+                text = ''
+                  repo=$(git rev-parse --show-toplevel 2>/dev/null) || {
+                    echo "${name}: run this from inside the agentic-dev-env checkout" >&2
+                    exit 2
+                  }
+                  cd "$repo"
+                  ${command}
+                '';
+              };
+            in
+            {
+              type = "app";
+              program = "${runner}/bin/${name}";
+            }
+          )
+          {
+            # Provision a fresh machine or re-apply changes. --mini picks the headless
+            # Mac mini; with no flag this is the primary Mac.
+            rebuild = ''exec ./rebuild.sh "$@"'';
+
+            # With no arguments, the gate CI runs: every tracked file, the identity
+            # and doc checks, and a flake evaluation. --staged is the hook's mode.
+            check = ''
+              if [[ $# -eq 0 ]]; then
+                set -- --all
+              fi
+              exec nix develop --impure --command ./.githooks/check "$@"
+            '';
+
+            # The only writer of nix/crew-tools/pins.nix: update-pins <tool> [version].
+            update-pins = ''exec ./nix/crew-tools/update.sh "$@"'';
+
+            # The mini's health check. scripts/verify-mini.sh is task C1 and does not
+            # exist yet; this app is wired to the path that script will occupy.
+            verify-mini = ''exec ./scripts/verify-mini.sh "$@"'';
+          }
+      );
+
       # Buildable without switching the system, so CI can prove every pin.
       packages = forAllSystems (
         systemPkgs: system:

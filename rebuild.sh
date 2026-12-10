@@ -27,6 +27,11 @@ files, and nothing whose HEAD is not origin/main, because a crewmate there can
 edit the tree root then activates. The primary Mac checks the tree but not
 HEAD, since local main runs ahead of origin/main between pushes; --allow-dirty
 is its way past the tree check and is refused on a host target.
+
+Before it builds, it prints the diff since the commit you last activated and
+waits for a yes; a declined answer changes nothing. After a successful
+activation it records the new commit under /var/db/agentic-dev-env, which only
+root can write, so a rebuild always shows what changed since the last one.
 EOF
 }
 
@@ -132,6 +137,66 @@ require_reviewed_checkout() {
 # Before the first step that changes anything, and before the build that hands a
 # store path to root: refuse a checkout no human reviewed.
 require_reviewed_checkout
+
+# A rebuild says what it is about to change and records what it activated. The
+# record lives under /var/db, which the build user cannot write, so nothing
+# running as that user can rewrite the baseline the next diff compares against.
+STATE_DIR=/var/db/agentic-dev-env
+STATE="$STATE_DIR/last-activated"
+
+# What this rebuild would change. A first run has no record to compare against,
+# and says so instead of failing. An unreadable record is a refusal of its own:
+# reading it as a first run would restart the history and hide every change
+# since the last activation.
+show_pending_changes() {
+  local last
+  if [[ -e "$STATE" && ! -r "$STATE" ]]; then
+    echo "==> diff: $STATE exists but is not readable; fix its permissions and re-run." >&2
+    exit 1
+  fi
+  last=$(head -n 1 "$STATE" 2>/dev/null || true)
+  if [[ -z $last ]]; then
+    echo "==> diff: no activation is recorded in $STATE yet; this is the first recorded rebuild."
+    return 0
+  fi
+  if ! git -C "$DIR" cat-file -e "$last^{commit}" 2>/dev/null; then
+    echo "==> diff: $STATE records $last, which is not a commit in $DIR; remove that file to start over." >&2
+    exit 1
+  fi
+  echo "==> diff: $last..HEAD"
+  git -C "$DIR" diff --stat "$last"..HEAD
+}
+
+# Activation replaces what root owns, so the operator answers after reading the
+# diff. Anything but an explicit yes refuses: an empty answer, a typo, or a
+# closed stdin must never activate a machine.
+confirm_activation() {
+  local reply
+  printf '==> confirm: activate this build? [y/N] '
+  if ! read -r reply || [[ ! $reply =~ ^[yY]([eE][sS])?$ ]]; then
+    echo
+    echo "==> confirm: not confirmed; nothing was built or activated." >&2
+    exit 1
+  fi
+}
+
+# Record the commit that is now active, so the next rebuild starts its diff
+# here. Written as root through a temporary file, so a run that dies mid-write
+# leaves the previous record intact rather than a truncated commit.
+record_activated_commit() {
+  local head
+  head=$(git -C "$DIR" rev-parse HEAD)
+  sudo install -d -m 0755 "$STATE_DIR"
+  printf '%s\n' "$head" | sudo tee "$STATE.tmp" >/dev/null
+  sudo chmod 0644 "$STATE.tmp"
+  sudo mv "$STATE.tmp" "$STATE"
+  echo "==> record: activated $head, recorded in $STATE"
+}
+
+# The diff and the confirmation are the last refusals before the machine is
+# touched, so a run that is declined leaves it exactly as it was.
+show_pending_changes
+confirm_activation
 
 echo "==> link: $HOME_DIR/.agentic-dev-env -> $DIR"
 if [[ -e "$HOME_DIR/.agentic-dev-env" && ! -L "$HOME_DIR/.agentic-dev-env" ]]; then
@@ -243,4 +308,7 @@ fi
 
 echo "==> activate: $SYSTEM"
 sudo -H "${NIX%/*}/nix-env" --profile /nix/var/nix/profiles/system --set "$SYSTEM"
-exec sudo -H /nix/var/nix/profiles/system/activate
+# Not exec: the record has to be written after activation succeeds. A failed
+# activation still exits non-zero before it, because this script is set -e.
+sudo -H /nix/var/nix/profiles/system/activate
+record_activated_commit

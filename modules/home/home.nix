@@ -23,7 +23,7 @@ let
   # The crew's CLIs, pinned in nix/crew-tools. A separate seam from tools.nix so
   # the CI dev shell does not carry a second Node runtime, and named here so the
   # launchd agent below can point at one binary in the store.
-  crewTools = import ./crew-tools.nix { inherit pkgs; };
+  crewTools = import ../../crew-tools.nix { inherit pkgs; };
 
   # The model files are generated from personal.nix rather than linked, so the
   # provider, model and effort are declared in exactly one place. pi writes
@@ -77,7 +77,7 @@ let
   skillNamesByDir = map (
     dir:
     let
-      entries = builtins.readDir (./. + "/${dir}");
+      entries = builtins.readDir (../.. + "/${dir}");
     in
     builtins.filter (name: entries.${name} == "directory") (builtins.attrNames entries)
   ) skillDirs;
@@ -138,7 +138,7 @@ let
 
   # mkOutOfStoreSymlink never checks that its target exists, so a typo in the table
   # above would activate a dangling link and the config would silently be absent.
-  missingSources = builtins.filter (target: !builtins.pathExists (./. + "/${symlinks.${target}}")) (
+  missingSources = builtins.filter (target: !builtins.pathExists (../.. + "/${symlinks.${target}}")) (
     builtins.attrNames symlinks
   );
 in
@@ -169,7 +169,7 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
         nerd-fonts.hack
       ]
       # formatters and linters the checks shell out to, defined once in tools.nix
-      ++ (import ./tools.nix { inherit pkgs; })
+      ++ (import ../../tools.nix { inherit pkgs; })
       # The crew's CLIs and the single Node runtime they are wrapped with, so no
       # tool here floats on an npm global or a curl | sh installer.
       ++ builtins.attrValues crewTools

@@ -24,7 +24,7 @@
     ../../modules/darwin/tailscale.nix
     ../../modules/darwin/crew-targets.nix
     ../../modules/darwin/crew-sandbox.nix
-    ../../home-manager.nix
+    ../../modules/home/home-manager.nix
     headless.darwinModules.default
   ];
 

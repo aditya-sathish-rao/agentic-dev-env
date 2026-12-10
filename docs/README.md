@@ -39,7 +39,8 @@ read-only store. Delete the file and run `./rebuild.sh` to restore the defaults.
 Everything personal about this machine lives in one gitignored file at the repo root:
 `personal.nix`. Copy `personal.nix.example` and edit it. It holds the model and provider every
 agent starts on, the thinking levels, the supervision pin, the _name_ of the vault secret
-holding the model key, the upstream the host proxy forwards to, the GitHub App id, and the
+holding the model key, the upstream the host proxy forwards to, the GitHub App id, the
+installation id and the repository allowlist the token broker mints against, and the
 firstmate fork. A secret's name goes there; its value goes in Automic Vault.
 
 `nix/personal.nix` is the tracked loader. It merges your file over generic defaults, so a
@@ -188,7 +189,8 @@ What is declared here, and where:
   harness here. Its package ships its own Node runtime and model catalog, so no global npm
   install is involved and the harness version moves only when the lock does.
 - `personal.nix` is the single source for the model, provider, key secret, proxy upstream,
-  GitHub App id and firstmate fork. `nix/personal.nix` merges it over generic defaults.
+  GitHub App id, the broker's installation id and repository allowlist, and firstmate fork.
+  `nix/personal.nix` merges it over generic defaults.
 - `~/.pi/agent/settings.json` is generated from `personal.nix` and owns the model every agent
   starts on: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try a different
   model, edit `personal.nix` and run `./rebuild.sh`. It is generated rather than linked
@@ -408,9 +410,14 @@ What the definition and the two host services guarantee, and what each gate re-p
   `/chat/completions` to whatever base it is given: OpenRouter needs the trailing `/api/v1`,
   DeepSeek's `https://api.deepseek.com` does not.
 
+  The broker's policy comes from `personal.nix` too: `crew-sandbox.nix` passes
+  `githubApp.repos` as the `--repos-allow` file and `githubApp.installationId` as
+  `--installation`, so the broker never falls back to the example `crew-broker` compiled into
+  the binary. The same check fails while that allowlist is empty, still that example, or not a
+  list of `owner/name` entries.
+
 - **No agent holds a GitHub credential.** `crew-sandbox broker` mints one App installation
-  token per task, for one repository from the
-  [pinned repository allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/repos-allow.example),
+  token per task, for one repository from the allowlist in `personal.nix`'s `githubApp.repos`,
   with `contents` and `pull_requests` only. GitHub refuses a token for anything outside the
   App's installation, so the scope survives a compromised caller. The App private key stays
   in the vault and is injected at start with `av inject`, never written to disk.

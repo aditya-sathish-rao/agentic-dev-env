@@ -144,7 +144,7 @@ A file whose content Nix generates, unlike a linked file that only points at the
 
 ### personal.nix
 
-The one gitignored file at the repo root holding everything personal about this machine: the model and provider, the thinking levels, the supervision pin, the name of the vault secret holding the model key, the proxy upstream, the GitHub App id and the firstmate fork. Copy `personal.nix.example` to create it. `nix/personal.nix` is the tracked loader that merges it over generic defaults and hands it to every module as `personal`. Because a flake in a git repo cannot see an untracked file, `rebuild.sh` and `.githooks/check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`.
+The one gitignored file at the repo root holding everything personal about this machine: the model and provider, the thinking levels, the supervision pin, the name of the vault secret holding the model key, the proxy upstream, the GitHub App id, the installation id and repository allowlist the [token broker](#token-broker) mints against, and the firstmate fork. Copy `personal.nix.example` to create it. `nix/personal.nix` is the tracked loader that merges it over generic defaults and hands it to every module as `personal`. Because a flake in a git repo cannot see an untracked file, `rebuild.sh` and `.githooks/check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`.
 
 ### seeded file
 
@@ -305,7 +305,7 @@ The `/model` route on the [egress proxy](#egress-proxy). The guest's [pi](#pi) p
 
 ### token broker
 
-The host-side GitHub App service, started as a launchd user agent by the `crew-sandbox` Darwin module. It holds the App private key from the vault; a crewmate never sees that key. `crew-sandbox check broker` proves token scope and revocation against GitHub; `crew-sandbox down` stops the VM and revokes every token the broker still holds.
+The host-side GitHub App service, started as a launchd user agent by the `crew-sandbox` Darwin module. It holds the App private key from the vault; a crewmate never sees that key. It mints only for the repositories in `personal.nix`'s `githubApp.repos`, for the installation pinned by `githubApp.installationId`, and never for the example allowlist compiled into the binary. `crew-sandbox check broker` proves token scope and revocation against GitHub; `crew-sandbox down` stops the VM and revokes every token the broker still holds.
 
 ---
 

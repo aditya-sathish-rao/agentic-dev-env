@@ -33,8 +33,25 @@
     };
   };
 
-  # The GitHub App the crew-sandbox token broker mints installation tokens with.
-  githubApp.id = "0000000";
+  # The GitHub App the crew-sandbox token broker mints installation tokens with,
+  # and the policy that bounds it. The broker mints one token per task, for one
+  # repository, so a task cannot ask for a project other than the one it works on.
+  githubApp = {
+    id = "0000000";
+
+    # The installation the tokens are minted for: the number at the end of the
+    # App's settings URL, github.com/settings/installations/<id>. Install the App
+    # on exactly the repositories named below; GitHub refuses a token for anything
+    # outside the installation. Leave it empty to let the broker discover the only
+    # installation itself.
+    installationId = "00000000";
+
+    # Every repository the broker may mint for, as `owner/name` entries, and no
+    # others. The broker falls back to a compiled-in example naming a repository
+    # you do not have, so this list is never optional: the wiring check fails while
+    # it is empty or still that example.
+    repos = [ "<owner>/<repo>" ];
+  };
 
   # ./rebuild.sh clones firstmate from your fork, with upstream as a second remote
   # so a firstmate bump is a merge into the fork rather than a fetch.

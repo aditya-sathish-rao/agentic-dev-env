@@ -177,6 +177,37 @@
       hasFlag =
         args: flag: value:
         nixpkgs.lib.hasInfix "--${flag} ${value}" (nixpkgs.lib.concatStringsSep " " args);
+      # The value that follows a flag in a settled argument list, or null when the
+      # flag is absent. `hasFlag` cannot serve here: the broker's allowlist is a store
+      # path, so the value nobody can name in advance is the one worth asserting.
+      flagValue =
+        args: flag:
+        let
+          index = nixpkgs.lib.lists.findFirstIndex (arg: arg == "--${flag}") null args;
+        in
+        if index == null then null else builtins.elemAt args (index + 1);
+      # The repository allowlist compiled into `crew-sandbox broker`
+      # (internal/allowlist/repos-allow.example). A machine still on it mints for a
+      # repository nobody owns, so it is the value the check below refuses.
+      exampleBrokerRepos = [ "crew-broker" ];
+      brokerRepos = personal.githubApp.repos or [ ];
+      brokerReposAllow = flagValue brokerArgs "repos-allow";
+      brokerInstallation = flagValue brokerArgs "installation";
+      brokerInstallationId = personal.githubApp.installationId or "";
+      # A GitHub repository is an `owner/name` pair and the broker compares it
+      # exactly, so a bare name or a leftover `<owner>/<repo>` placeholder can never
+      # match a real repository.
+      brokerRepoShaped = repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null;
+      # personal.nix is gitignored, so CI and a fresh clone evaluate the loader's
+      # generic defaults, where the App id is still a placeholder. The wiring
+      # assertions hold either way; the ones about the operator's own policy bind
+      # only once the App id is real.
+      brokerConfigured = !(builtins.elem "githubApp.id" personal._placeholders);
+      brokerPolicySet =
+        !brokerConfigured
+        || (
+          brokerRepos != [ ] && brokerRepos != exampleBrokerRepos && builtins.all brokerRepoShaped brokerRepos
+        );
       # The guest's toolchain gate asserts each of these resolves under /nix/store, so
       # a tool that arrives from the distribution fails rather than passing quietly.
       guestToolNames = map (p: p.name) guestHome.config.home.packages;
@@ -198,6 +229,12 @@
         && hasFlag proxyArgs "model-upstream" personal.model.upstream
         && hasFlag proxyArgs "model-key-env" personal.model.keySecret
         && hasFlag brokerArgs "app-id" personal.githubApp.id
+        # The broker's policy comes from personal.nix too. `--repos-allow` must be
+        # passed at all, or the broker falls back to the embedded example, and the
+        # installation the tokens are minted for must be the operator's.
+        && brokerReposAllow != null
+        && brokerInstallation == brokerInstallationId
+        && brokerPolicySet
         # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
         && hasGuestTool "pi"
         && hasGuestTool "git"
@@ -294,6 +331,11 @@
                 echo "crew-sandbox model wiring does not match personal.nix:" >&2
                 echo "  the host gateway and the guest's pi config must name the same provider," >&2
                 echo "  model and upstream. See nix/guest-pi.nix and personal.nix." >&2
+                echo "  The token broker takes its policy from personal.nix as well: list each" >&2
+                echo "  repository it may mint a token for as githubApp.repos = [ \"owner/name\" ]," >&2
+                echo "  and pin the App installation with githubApp.installationId." >&2
+                echo "  An empty list, or the example's crew-broker, means the policy was" >&2
+                echo "  never filled in." >&2
                 exit 1
               ''
           );

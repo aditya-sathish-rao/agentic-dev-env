@@ -11,12 +11,23 @@
 {
   config,
   lib,
+  pkgs,
   crew-sandbox,
   personal,
   ...
 }:
 let
   cfg = config.services.crew-sandbox;
+  # The broker's repository policy comes from personal.nix, never from the example
+  # compiled into the binary: that example names `crew-broker`, a repository the
+  # operator does not have, so a real project's token request is refused by a policy
+  # nobody chose. One `owner/name` per line is the format `--repos-allow` parses.
+  #
+  # `or` rather than a hard reference so a personal.nix written before these fields
+  # existed still evaluates; the model-wiring check is what fails when they are
+  # missing or still the example.
+  repos = personal.githubApp.repos or [ ];
+  installationId = personal.githubApp.installationId or "";
 in
 {
   # The services are needed by the `vm` target: the guest reaches the gateway
@@ -33,7 +44,20 @@ in
       upstream = personal.model.upstream;
       keySecret = personal.model.keySecret;
     };
-    broker.appID = personal.githubApp.id;
+    broker = {
+      appID = personal.githubApp.id;
+      # A file, always: `reposAllow = null` would fall back to the embedded example,
+      # and an empty policy is a failure the broker reports rather than a policy
+      # nobody chose.
+      reposAllow = pkgs.writeText "repos-allow" (lib.concatStringsSep "\n" repos);
+      # The module has no installation option, so the flag goes through extraArgs.
+      # `--installation` pins the App installation the tokens are minted for; an
+      # empty value lets the broker discover the only installation itself.
+      extraArgs = [
+        "--installation"
+        installationId
+      ];
+    };
   };
 
   # The module's wrapper prepends its own packages to PATH and inherits the rest.

@@ -105,8 +105,10 @@ examples below use `studio` as the name; substitute yours.
    };
    ```
 
-2. **`rebuild.sh`**: the flag, the usage text, and the validation list. Without this the script
-   refuses the name, because it accepts only `primary` and `mini`.
+2. **`scripts/lib/rebuild-lib.sh`**: the flag, the usage text, and the validation list, which
+   `rebuild.sh` sources. Without this the script refuses the name, because it accepts only
+   `primary` and `mini`. `tests/rebuild.test.sh` pins those names too, so the cases that expect
+   a name such as `desktop` to be refused keep holding.
 
    ```bash
    --studio) HOST=studio ;;

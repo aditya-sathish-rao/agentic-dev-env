@@ -548,9 +548,10 @@ docs/adding-a-skill.md  how to add a skill (shared, primary-only, mini-only)
 .lavish/crew-sandbox-review.md  the review of the sandbox: findings, evidence, order of work
 GLOSSARY.md         shared terms
 rebuild.sh          what nix run .#rebuild runs: fresh machine, or re-apply changes
+scripts/lib/rebuild-lib.sh  the rules that script applies: host, checkout, personal, firstmate
 .githooks/check     what nix run .#check runs: formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
-tests/              identity guard checks run by check --all
+tests/              rebuild and identity guard checks run by check --all
 scripts/check-docs.sh  doc links and repo paths resolve; run by check --all
 .github/workflows/  CI that runs check --all on macOS
 .stylua.toml        Lua formatting style shared with the StyLua extension

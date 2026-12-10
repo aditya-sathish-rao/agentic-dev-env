@@ -65,8 +65,18 @@
       identity = import ./identity.nix;
       piPackage = pi.packages.${builtins.currentSystem}.default;
       # Every personal value - model, provider, key secret, proxy upstream, GitHub
-      # App id, firstmate fork - comes from one gitignored file. See nix/personal.nix.
-      personal = import ./nix/personal.nix;
+      # App id, firstmate fork - comes from one gitignored file, with an optional
+      # per-host overlay merged over it on that host only. See nix/personal.nix.
+      #
+      # The host is the configuration name, the same one the modules receive as
+      # hostName, so the loader never guesses which machine this is.
+      personalFor = host: import ./nix/personal.nix { inherit host; };
+
+      # The guest's home is one output, so it can only be built from one machine's
+      # merged values. That machine is the one that runs the `vm` target, pinned
+      # here for the same reason expectedTargets is; targetsCorrect asserts it.
+      guestHost = "mini";
+      guestPersonal = personalFor guestHost;
 
       # Output attribute names must be pure: home-manager re-evaluates this flake
       # without --impure inside the guest, and builtins.currentSystem is not there.
@@ -91,8 +101,8 @@
               automic-vault-tap
               headless
               hostName
-              personal
               ;
+            personal = personalFor hostName;
           };
           modules = [
             nix-homebrew.darwinModules.nix-homebrew
@@ -117,7 +127,7 @@
           ./nix/guest-fleet.nix
         ];
         extraSpecialArgs = {
-          inherit personal;
+          personal = guestPersonal;
           # The fleet's tools. `check toolchain --expected-tools` asserts each of
           # these resolves under /nix/store, so a tool that arrives from the
           # distribution or /usr/local fails the gate rather than passing quietly.
@@ -148,6 +158,10 @@
       # apart again. It reads the settled values, not the inputs: the guest's
       # rendered JSON and the flags launchd would actually be given.
       #
+      # Both sides come from the one host that runs the guest, because the guest is
+      # built from that host's merged values. Comparing the guest against a
+      # different host would read a per-host overlay as drift.
+      #
       # Read the guest's rendered pi files defensively: if the override is gone the
       # module ships `source` instead of `text`, and home-manager leaves `text` null.
       # A missing attribute here would surface as an opaque evaluation error rather
@@ -171,9 +185,9 @@
       # A missing provider is the drift this check exists to catch. Defaulting to an
       # empty set makes the comparisons below false, so the check fails with its own
       # message instead of an "attribute does not exist" evaluation error.
-      guestProvider = guestModels.providers.${personal.model.provider} or { };
-      proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
-      brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
+      guestProvider = guestModels.providers.${guestPersonal.model.provider} or { };
+      proxyArgs = hosts.${guestHost}.config.services.crew-sandbox._proxyArgs;
+      brokerArgs = hosts.${guestHost}.config.services.crew-sandbox._brokerArgs;
       hasFlag =
         args: flag: value:
         nixpkgs.lib.hasInfix "--${flag} ${value}" (nixpkgs.lib.concatStringsSep " " args);
@@ -192,12 +206,12 @@
         (guestProvider.api or null) == "openai-completions"
         && (guestProvider.baseUrl or null) == "http://host.lima.internal:3130/model"
         && (guestProvider.apiKey or null) == "!cat /etc/crew-model-token"
-        && (guestSettings.defaultProvider or null) == personal.model.provider
-        && (guestSettings.defaultModel or null) == personal.model.name
-        && (guestSettings.defaultThinkingLevel or null) == personal.model.thinkingLevel
-        && hasFlag proxyArgs "model-upstream" personal.model.upstream
-        && hasFlag proxyArgs "model-key-env" personal.model.keySecret
-        && hasFlag brokerArgs "app-id" personal.githubApp.id
+        && (guestSettings.defaultProvider or null) == guestPersonal.model.provider
+        && (guestSettings.defaultModel or null) == guestPersonal.model.name
+        && (guestSettings.defaultThinkingLevel or null) == guestPersonal.model.thinkingLevel
+        && hasFlag proxyArgs "model-upstream" guestPersonal.model.upstream
+        && hasFlag proxyArgs "model-key-env" guestPersonal.model.keySecret
+        && hasFlag brokerArgs "app-id" guestPersonal.githubApp.id
         # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
         && hasGuestTool "pi"
         && hasGuestTool "git"
@@ -234,6 +248,9 @@
         builtins.all (t: builtins.elem t knownTargets) allTargets
         # Each host runs exactly the placement the plan records.
         && builtins.all (host: targetsOf host == expectedTargets.${host}) (builtins.attrNames hosts)
+        # The guest is built from this host's merged personal values, so that host
+        # has to be one that actually runs the guest.
+        && builtins.elem "vm" (targetsOf guestHost)
         # The guest's home config is what the `vm` target runs, so it must evaluate
         # whenever any host claims that target.
         && (

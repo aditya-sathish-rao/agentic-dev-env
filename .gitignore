@@ -14,6 +14,11 @@ home/.config/herdr/*
 # It is imported by absolute path (nix/personal.nix), so being untracked is fine.
 # Anchored to the root: nix/personal.nix is the tracked loader and must stay visible.
 /personal.nix
+# The per-host overlay for a value that genuinely differs between machines:
+# personal.<host>.nix, where <host> is the configuration name (primary or mini).
+# Anchored like the rule above, so a tracked file with a similar name - the
+# loader, or personal.nix.example - stays visible.
+/personal.*.nix
 
 # graphify's per-machine output: cache, build state and the local graph.
 # The graph is a local artifact here; see .graphifyignore for what it scans.

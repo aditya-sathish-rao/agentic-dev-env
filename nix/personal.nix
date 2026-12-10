@@ -1,9 +1,20 @@
-# The machine owner's personal values, in one file.
+# The machine owner's personal values: one shared file, plus a per-host overlay.
 #
 # `personal.nix` at the repo root is gitignored: it holds the model and provider,
 # the vault secret that holds the model key, the proxy upstream, the GitHub App id
 # and the firstmate fork. Copy `personal.nix.example` to `personal.nix` and edit.
 # A secret's NAME belongs there; its value belongs in Automic Vault.
+#
+# A value that genuinely differs between machines goes in `personal.<host>.nix`
+# beside it, where <host> is the configuration name flake.nix builds (primary or
+# mini). This loader merges, in order, the generic defaults below, personal.nix,
+# then personal.<host>.nix, so the overlay wins on that host alone and every other
+# host keeps the shared value. Both files are gitignored by anchored rules. See
+# docs/adr/0017-personal-values-per-host-overlay.md.
+#
+# The host arrives as an argument because it is the same name the modules receive:
+# flake.nix hands in the configuration name rather than this file guessing it from
+# the environment. Imported with no host, the overlay is skipped.
 #
 # The file is imported by absolute path because a flake in a git repository only
 # sees tracked files, and personal.nix is deliberately untracked. rebuild.sh and
@@ -13,9 +24,20 @@
 # The merged value also carries `_placeholders`: the dotted attribute paths that
 # still hold one of the generic defaults below, so a partial file that leaves the
 # provider, the model, the key secret, the App id or the upstream unset is visible
-# instead of silent. It only reports them; nothing here fails on them.
+# instead of silent. It is computed over the merged result, so a placeholder left
+# in either file is reported. It only reports them; nothing here fails on them.
+{
+  host ? "",
+}:
 let
   path = builtins.getEnv "AGENTIC_DEV_ENV_PERSONAL";
+
+  # The overlay sits beside the shared file, so a caller that points
+  # AGENTIC_DEV_ENV_PERSONAL at a fixture directory gets its overlays too.
+  overlayPath =
+    if path == "" || host == "" then "" else "${builtins.dirOf path}/personal.${host}.nix";
+
+  readIfPresent = file: if file != "" && builtins.pathExists file then import file else { };
 
   # Substrings that only a placeholder contains. A real value that happens to
   # contain one of them is reported too, which is the safe direction to be wrong.
@@ -74,7 +96,7 @@ let
         value
     ) over;
 
-  merged = merge defaults (if path != "" && builtins.pathExists path then import path else { });
+  merged = merge (merge defaults (readIfPresent path)) (readIfPresent overlayPath);
 
   # Every string leaf, as `{ path = "model.provider"; value = "..."; }`, where the
   # path is the dotted attribute path a person would edit. Attrsets recurse;

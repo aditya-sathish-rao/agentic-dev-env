@@ -24,6 +24,7 @@ before re-opening a settled question.
 | [0014](0014-ponytail-skill-is-removed.md)                             | The ponytail skill is removed                                                  | Accepted                                                                                |
 | [0015](0015-homebrew-taps-are-immutable.md)                           | Homebrew taps are immutable, and activation never upgrades                     | Accepted                                                                                |
 | [0016](0016-homebrew-prefix-stays-writable-bounded-at-the-account.md) | The Homebrew prefix stays writable, bounded at the account                     | Accepted                                                                                |
+| [0017](0017-personal-values-per-host-overlay.md)                      | Personal values stay a gitignored file, with a per-host overlay                | Accepted                                                                                |
 
 The table lists exactly the records in this directory. A new ADR adds its own row in the
 same change, and an ADR that is superseded updates both its own status line and its row.

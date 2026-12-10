@@ -11,7 +11,8 @@
 {
   pkgs,
   guestHome,
-  personal,
+  guestHost,
+  guestPersonal,
   primary,
   mini,
 }:
@@ -22,7 +23,8 @@ let
     inherit
       lib
       guestHome
-      personal
+      guestHost
+      guestPersonal
       primary
       mini
       ;

@@ -118,11 +118,13 @@ fi
 # never needs a manual clone first. HTTPS needs no SSH key or vault on a new Mac.
 FIRSTMATE="$HOME_DIR/firstmate"
 # The fork and upstream come from personal.nix, the same file the flake reads, so
-# no tracked file names a personal repository. A missing personal.nix falls back
-# to the generic defaults in nix/personal.nix, which have no fork to clone.
+# no tracked file names a personal repository. The host is passed in so the loader
+# applies this machine's personal.<host>.nix overlay, exactly as the flake does; a
+# missing personal.nix falls back to the generic defaults in nix/personal.nix,
+# which have no fork to clone.
 personal() {
   AGENTIC_DEV_ENV_PERSONAL="$DIR/personal.nix" "$NIX" eval --impure --raw \
-    --expr "let p = import $DIR/nix/personal.nix; in p.$1" 2>/dev/null || true
+    --expr "let p = import $DIR/nix/personal.nix { host = \"$HOST\"; }; in p.$1" 2>/dev/null || true
 }
 FIRSTMATE_URL="$(personal firstmate.fork)"
 FIRSTMATE_UPSTREAM="$(personal firstmate.upstream)"

@@ -65,8 +65,19 @@
       identity = import ./identity.nix;
       piPackage = pi.packages.${builtins.currentSystem}.default;
       # Every personal value - model, provider, key secret, proxy upstream, GitHub
-      # App id, firstmate fork - comes from one gitignored file. See nix/personal.nix.
-      personal = import ./nix/personal.nix;
+      # App id, firstmate fork - comes from one gitignored file, with an optional
+      # per-host overlay merged over it on that host only. See nix/personal.nix.
+      #
+      # The host is the configuration name, the same one the modules receive as
+      # hostName, so the loader never guesses which machine this is.
+      personalFor = host: import ./nix/personal.nix { inherit host; };
+
+      # The guest's home is one output, so it can only be built from one machine's
+      # merged values. That machine is the one that runs the `vm` target, pinned
+      # here for the same reason the placement table is; checks/invariants.nix
+      # asserts that this host still runs it.
+      guestHost = "mini";
+      guestPersonal = personalFor guestHost;
 
       # Output attribute names must be pure: home-manager re-evaluates this flake
       # without --impure inside the guest, and builtins.currentSystem is not there.
@@ -91,8 +102,8 @@
               automic-vault-tap
               headless
               hostName
-              personal
               ;
+            personal = personalFor hostName;
           };
           modules = [
             nix-homebrew.darwinModules.nix-homebrew
@@ -117,7 +128,7 @@
           ./nix/guest-fleet.nix
         ];
         extraSpecialArgs = {
-          inherit personal;
+          personal = guestPersonal;
           # The fleet's tools. `check toolchain --expected-tools` asserts each of
           # these resolves under /nix/store, so a tool that arrives from the
           # distribution or /usr/local fails the gate rather than passing quietly.
@@ -190,7 +201,8 @@
             pkgs = systemPkgs;
             inherit
               guestHome
-              personal
+              guestHost
+              guestPersonal
               primary
               mini
               ;

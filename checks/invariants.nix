@@ -10,7 +10,8 @@
 {
   lib,
   guestHome,
-  personal,
+  guestHost,
+  guestPersonal,
   primary,
   mini,
 }:
@@ -71,31 +72,34 @@ let
   # A missing provider is the drift these rows exist to catch. Defaulting to an
   # empty set makes the comparisons below false, so each fails with its own message
   # instead of an "attribute does not exist" evaluation error.
-  guestProvider = guestModels.providers.${personal.model.provider} or { };
+  guestProvider = guestModels.providers.${guestPersonal.model.provider} or { };
 
   # The gateway nix/guest-pi.nix builds. It is spelled out rather than imported so
   # this row catches a guest file that moved off it.
   gatewayUrl = "http://host.lima.internal:3130/model";
 
-  proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
-  brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
+  # The guest is built from one host's merged values, so the services it must
+  # agree with are that host's. Comparing it against a different host would read a
+  # legitimate per-host overlay difference as drift.
+  proxyArgs = hosts.${guestHost}.config.services.crew-sandbox._proxyArgs;
+  brokerArgs = hosts.${guestHost}.config.services.crew-sandbox._brokerArgs;
 
   # The broker's repository policy comes from personal.nix, never from the example
   # compiled into the binary: that example names `crew-broker`, a repository the
   # operator does not have, so a real project's token request is refused by a policy
   # nobody chose.
   exampleBrokerRepos = [ "crew-broker" ];
-  brokerRepos = personal.githubApp.repos or [ ];
+  brokerRepos = guestPersonal.githubApp.repos or [ ];
   brokerReposAllow = flagValue brokerArgs "repos-allow";
   brokerInstallation = flagValue brokerArgs "installation";
-  brokerInstallationId = personal.githubApp.installationId or "";
+  brokerInstallationId = guestPersonal.githubApp.installationId or "";
   # A GitHub repository is an `owner/name` pair and the broker compares it exactly,
   # so a bare name or a leftover `<owner>/<repo>` placeholder can never match.
   brokerRepoShaped = repo: builtins.match "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" repo != null;
   # personal.nix is gitignored, so CI and a fresh clone evaluate the loader's generic
   # defaults, where the App id is still a placeholder. The wiring rows hold either
   # way; the ones about the operator's own policy bind only once the App id is real.
-  brokerConfigured = !(builtins.elem "githubApp.id" personal._placeholders);
+  brokerConfigured = !(builtins.elem "githubApp.id" guestPersonal._placeholders);
 
   # The guest's toolchain gate asserts each of these resolves under /nix/store, so a
   # tool that arrives from the distribution fails rather than passing quietly.
@@ -171,31 +175,31 @@ in
     expectEq "the guest provider's apiKey" "!cat /etc/crew-model-token" (guestProvider.apiKey or null)
   ))
   (row "crew-sandbox-model-wiring" "guest-default-provider" (
-    expectEq "the guest's defaultProvider" personal.model.provider (
+    expectEq "the guest's defaultProvider" guestPersonal.model.provider (
       guestSettings.defaultProvider or null
     )
   ))
   (row "crew-sandbox-model-wiring" "guest-default-model" (
-    expectEq "the guest's defaultModel" personal.model.name (guestSettings.defaultModel or null)
+    expectEq "the guest's defaultModel" guestPersonal.model.name (guestSettings.defaultModel or null)
   ))
   (row "crew-sandbox-model-wiring" "guest-default-thinking-level" (
-    expectEq "the guest's defaultThinkingLevel" personal.model.thinkingLevel (
+    expectEq "the guest's defaultThinkingLevel" guestPersonal.model.thinkingLevel (
       guestSettings.defaultThinkingLevel or null
     )
   ))
 
   # The flags the launchd services are actually given, not the options they read.
   (row "crew-sandbox-model-wiring" "proxy-model-upstream" {
-    ok = hasFlag proxyArgs "model-upstream" personal.model.upstream;
-    msg = "the proxy arguments do not carry --model-upstream ${personal.model.upstream}: ${builtins.toJSON proxyArgs}";
+    ok = hasFlag proxyArgs "model-upstream" guestPersonal.model.upstream;
+    msg = "the proxy arguments do not carry --model-upstream ${guestPersonal.model.upstream}: ${builtins.toJSON proxyArgs}";
   })
   (row "crew-sandbox-model-wiring" "proxy-model-key-env" {
-    ok = hasFlag proxyArgs "model-key-env" personal.model.keySecret;
-    msg = "the proxy arguments do not carry --model-key-env ${personal.model.keySecret}: ${builtins.toJSON proxyArgs}";
+    ok = hasFlag proxyArgs "model-key-env" guestPersonal.model.keySecret;
+    msg = "the proxy arguments do not carry --model-key-env ${guestPersonal.model.keySecret}: ${builtins.toJSON proxyArgs}";
   })
   (row "crew-sandbox-model-wiring" "broker-app-id" {
-    ok = hasFlag brokerArgs "app-id" personal.githubApp.id;
-    msg = "the broker arguments do not carry --app-id ${personal.githubApp.id}: ${builtins.toJSON brokerArgs}";
+    ok = hasFlag brokerArgs "app-id" guestPersonal.githubApp.id;
+    msg = "the broker arguments do not carry --app-id ${guestPersonal.githubApp.id}: ${builtins.toJSON brokerArgs}";
   })
 
   # The broker's policy comes from personal.nix too. `--repos-allow` must be passed
@@ -223,6 +227,12 @@ in
 ]
 ++ map guestToolRow guestTools
 ++ [
+  # The guest's home is one output, so it is built from this host's merged values;
+  # that host has to be one that actually runs the guest.
+  (row "crew-targets" "guest-host-runs-vm" {
+    ok = builtins.elem "vm" (targetsOf guestHost);
+    msg = "the guest is built from ${guestHost}'s merged personal values, but that host does not run the vm target: ${builtins.toJSON (targetsOf guestHost)}.";
+  })
   (row "crew-targets" "known-targets" {
     ok = builtins.all (t: builtins.elem t knownTargets) allTargets;
     msg = "a host names a target the option does not know about: ${builtins.toJSON allTargets}, known: ${builtins.toJSON knownTargets}.";

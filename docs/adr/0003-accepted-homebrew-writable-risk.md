@@ -1,7 +1,12 @@
 # 0003. The Homebrew writable-prefix finding is accepted
 
-- Status: Accepted
+- Status: Superseded by [ADR-0016](0016-homebrew-prefix-stays-writable-bounded-at-the-account.md)
 - Date: 2026-11-16
+
+The rule this record establishes - a writable Homebrew prefix is accepted, the `av scan`
+finding stays visible, and the prefix is not a custody boundary for a secret - is kept by
+ADR-0016, which states where that acceptance stops now that the mini runs a trusted host lane
+and the vault cask comes from a pinned tap.
 
 ## Context
 

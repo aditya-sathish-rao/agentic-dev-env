@@ -10,16 +10,23 @@ source "$DIR/identity-guard.sh"
 
 usage() {
   cat <<'EOF'
-usage: ./rebuild.sh [--primary | --mini]
+usage: ./rebuild.sh [--primary | --mini] [--allow-dirty]
 
-  --primary   build and activate the primary Mac's configuration (the default)
-  --mini      build and activate the headless Mac mini's configuration
+  --primary     build and activate the primary Mac's configuration (the default)
+  --mini        build and activate the headless Mac mini's configuration
+  --allow-dirty build from a checkout with modified tracked files (primary only)
 
 The host is a configuration name from flake.nix, not the macOS hostname. With no
 flag it defaults to primary, so a bare ./rebuild.sh works on the Mac you sit at.
 On the mini, pass --mini: the default would build the wrong machine.
 AGENTIC_DEV_ENV_HOST is still honoured for automation, but a flag and that
 variable must agree.
+
+A host target builds only a reviewed checkout: nothing with modified tracked
+files, and nothing whose HEAD is not origin/main, because a crewmate there can
+edit the tree root then activates. The primary Mac checks the tree but not
+HEAD, since local main runs ahead of origin/main between pushes; --allow-dirty
+is its way past the tree check and is refused on a host target.
 EOF
 }
 
@@ -30,10 +37,12 @@ HOME_DIR="${AGENTIC_DEV_ENV_HOME:-$HOME}"
 # hostname. Defaults to primary so a bare ./rebuild.sh works on the Mac you sit
 # at; the mini has to ask for itself with --mini.
 HOST=""
+ALLOW_DIRTY=0
 for arg in "$@"; do
   case "$arg" in
     --primary) HOST=primary ;;
     --mini) HOST=mini ;;
+    --allow-dirty) ALLOW_DIRTY=1 ;;
     -h | --help)
       usage
       exit 0
@@ -87,6 +96,42 @@ if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install || true
   exit 1
 fi
+
+# A crewmate on a host target can edit the checkout root later activates, so a
+# build there must come from what a human reviewed. The primary Mac is the
+# machine a human sits at, so it checks the tree only: local main legitimately
+# runs ahead of origin/main between pushes. One message per refusal, so a
+# failure names the rule that broke.
+require_reviewed_checkout() {
+  if [[ $ALLOW_DIRTY == 1 && $HOST != primary ]]; then
+    echo "==> checkout: --allow-dirty is valid on the primary Mac only; $HOST builds a reviewed commit." >&2
+    exit 1
+  fi
+
+  if [[ $ALLOW_DIRTY == 0 ]] && [[ -n "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]]; then
+    echo "==> checkout: $DIR has modified tracked files; commit them, or pass --allow-dirty on the primary Mac." >&2
+    exit 1
+  fi
+
+  [[ $HOST == primary ]] && return 0
+
+  if ! git -C "$DIR" fetch --quiet origin main; then
+    echo "==> checkout: cannot fetch origin/main, so HEAD cannot be confirmed as reviewed." >&2
+    exit 1
+  fi
+
+  local head reviewed
+  head=$(git -C "$DIR" rev-parse HEAD)
+  reviewed=$(git -C "$DIR" rev-parse origin/main)
+  if [[ $head != "$reviewed" ]]; then
+    echo "==> checkout: HEAD ${head:0:12} is not origin/main ${reviewed:0:12}; push it and have it reviewed first." >&2
+    exit 1
+  fi
+}
+
+# Before the first step that changes anything, and before the build that hands a
+# store path to root: refuse a checkout no human reviewed.
+require_reviewed_checkout
 
 echo "==> link: $HOME_DIR/.agentic-dev-env -> $DIR"
 if [[ -e "$HOME_DIR/.agentic-dev-env" && ! -L "$HOME_DIR/.agentic-dev-env" ]]; then

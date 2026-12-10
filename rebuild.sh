@@ -32,6 +32,11 @@ Before it builds, it prints the diff since the commit you last activated and
 waits for a yes; a declined answer changes nothing. After a successful
 activation it records the new commit under /var/db/agentic-dev-env, which only
 root can write, so a rebuild always shows what changed since the last one.
+
+It refuses a personal.nix that still holds a generic default, and names every
+path that does, because a machine built from one only looks configured.
+AGENTIC_DEV_ENV_ALLOW_PLACEHOLDERS=1 is its way past that refusal, for a caller
+that evaluates the defaults on purpose: CI has no personal.nix at all.
 EOF
 }
 
@@ -134,6 +139,42 @@ require_reviewed_checkout() {
   fi
 }
 
+# A personal.nix that still holds a generic default builds a machine that only
+# looks configured: a placeholder provider, model, key secret, App id or upstream.
+# nix/personal.nix reports those as dotted paths, and this refuses every one of
+# them. Called after the Nix install below rather than beside the guard above,
+# because the file is read through Nix: on a machine the script installs Nix on,
+# an earlier read would come back empty and refuse a file that is fine. The
+# escape hatch is for a caller that evaluates the generic defaults on purpose,
+# which is what CI does with no personal.nix at all.
+require_complete_personal() {
+  if [[ ${AGENTIC_DEV_ENV_ALLOW_PLACEHOLDERS:-} == 1 ]]; then
+    return 0
+  fi
+
+  local expr bad path personal_file
+  # The loader reads the file this variable names, so the message names that same
+  # path rather than repeating where the script set it.
+  personal_file=${AGENTIC_DEV_ENV_PERSONAL:-$DIR/personal.nix}
+  expr="builtins.concatStringsSep \"\n\" (import $DIR/nix/personal.nix { host = \"$HOST\"; })._placeholders"
+  if ! bad=$("$NIX" eval --impure --raw --expr "$expr" 2>/dev/null); then
+    echo "==> personal: cannot read $personal_file, so its placeholders cannot be checked; nix reports:" >&2
+    "$NIX" eval --impure --raw --expr "$expr" >/dev/null || true
+    echo "    Fix that, or the Nix install, and re-run ./rebuild.sh." >&2
+    exit 1
+  fi
+
+  if [[ -n $bad ]]; then
+    echo "==> personal: $personal_file still holds generic defaults, so this build would activate a machine that only looks configured:" >&2
+    while IFS= read -r path; do
+      echo "    $path" >&2
+    done <<<"$bad"
+    echo "    Set each path above in $personal_file, or in its personal.$HOST.nix overlay when the value differs on this host, then re-run ./rebuild.sh." >&2
+    echo "    The shape of every value is in $DIR/personal.nix.example." >&2
+    exit 1
+  fi
+}
+
 # Before the first step that changes anything, and before the build that hands a
 # store path to root: refuse a checkout no human reviewed.
 require_reviewed_checkout
@@ -222,6 +263,10 @@ if [[ ! -x "$NIX" ]]; then
     exit 1
   fi
 fi
+
+# Nix can read personal.nix now, so refuse a placeholder file before the build and
+# before the firstmate clone, which reads the same values.
+require_complete_personal
 
 # Then firstmate, the one mutable tree: it fast-forwards itself on /updatefirstmate.
 # Establish it here, before activation links into its config/, so a fresh machine

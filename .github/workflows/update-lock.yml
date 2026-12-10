@@ -1,0 +1,122 @@
+name: update-lock
+
+# flake.lock decides what every machine runs, so a bump is a trust decision rather
+# than a version bump. This job only proposes one: it opens a pull request and stops
+# there. Nothing here merges, and no auto-merge is enabled, because a human has to
+# read the lock diff against the 14-day bar the crew-tool pins are held to. The
+# review is mandatory, not advisory: .github/CODEOWNERS gates flake.lock.
+#
+# The crew-tool pins have their own scheduled proposer in crew-tools.yml. They stay
+# separate: one workflow's network, hash or PR failure must not withhold the other
+# week's bump, and the two diffs are reviewed against different contracts.
+on:
+  schedule:
+    # Weekly, before the crew-tools bump on the same morning, so one sitting can
+    # read both.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-lock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bump:
+    # A schedule is the only automatic trigger, so every run proposes. The branch is
+    # pushed to this repository rather than a fork, which needs the write
+    # permissions below.
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Propose a flake.lock bump
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          nix flake update
+          if git diff --quiet -- flake.lock; then
+            echo "no input moved this week"
+            exit 0
+          fi
+          # The body names every input whose new pin is younger than 14 days: a
+          # release that fresh has had no soak, which is exactly the bar
+          # nix/crew-tools/update.sh enforces on the crew-tool pins. A missing
+          # python3 fails this step, so a bump can never reach the pull request with
+          # its flags silently dropped.
+          python3 - <<'PY' >/tmp/body.md
+          import json
+          import subprocess
+          import time
+
+          FOURTEEN_DAYS = 14 * 24 * 60 * 60
+
+
+          def nodes(text):
+              return json.loads(text)["nodes"]
+
+
+          def locked(node):
+              return node.get("locked") or {}
+
+
+          old = nodes(
+              subprocess.run(
+                  ["git", "show", "HEAD:flake.lock"],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              ).stdout
+          )
+          new = nodes(open("flake.lock").read())
+          now = int(time.time())
+
+          changed = [
+              name
+              for name in sorted(new)
+              if locked(new[name]).get("rev") != locked(old.get(name) or {}).get("rev")
+          ]
+          lines = []
+          young = []
+          for name in changed:
+              was = locked(old.get(name) or {}).get("rev") or "absent"
+              now_rev = locked(new[name]).get("rev") or "absent"
+              modified = int(locked(new[name]).get("lastModified") or 0)
+              age = now - modified
+              note = ""
+              if 0 < age < FOURTEEN_DAYS:
+                  days = age // 86400
+                  published = time.strftime("%Y-%m-%d", time.gmtime(modified))
+                  note = f" **younger than 14 days** (published {published}, {days} day{'s' if days != 1 else ''} ago)"
+                  young.append(name)
+              lines.append(f"- `{name}`: {was[:10]} -> {now_rev[:10]}{note}")
+
+          print("Automated `nix flake update`. This changes `flake.lock` only, and is")
+          print("opened for a human to read and merge.")
+          print()
+          print("Changed inputs:")
+          if lines:
+              print("\n".join(lines))
+          else:
+              print("- no input revision moved, so the diff is a hash change; read it")
+          print()
+          if young:
+              print("**Flagged by the 14-day bar:** " + ", ".join(f"`{name}`" for name in young) + ".")
+              print("A pin this fresh has had no soak on this fleet. Check it against the")
+              print("trust bar before approving, rather than because CI passed.")
+          else:
+              print("No changed input is younger than 14 days.")
+          PY
+          git checkout -b "flake-lock/bump-$(date +%Y%m%d)"
+          git add flake.lock
+          git -c user.name="github-actions[bot]" \
+            -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update flake.lock"
+          git push origin HEAD
+          gh pr create --title "Update flake.lock" --body-file /tmp/body.md

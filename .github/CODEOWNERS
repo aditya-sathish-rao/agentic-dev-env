@@ -1,0 +1,18 @@
+# Who must review a trust decision, not just a diff.
+#
+# Listing an owner here is only half of the gate: the rule takes effect when the
+# default branch's protection requires code owner reviews. This file names the
+# paths; the branch protection rule makes the approval mandatory.
+
+# The pinned inputs decide what every machine runs. A flake.lock bump moves the
+# kernel, the harness and the sandbox, so it is a trust decision.
+/flake.lock                @aditya-sathish-rao
+
+# The crew's own pins are the same decision, held to the 14-day bar by
+# nix/crew-tools/update.sh. See docs/security-review.md finding 6.
+/nix/crew-tools/pins.nix   @aditya-sathish-rao
+
+# rebuild.sh is what switches a machine into the configuration above, and the
+# security review is the record its trust boundaries were checked against.
+/rebuild.sh                @aditya-sathish-rao
+/docs/security-review.md   @aditya-sathish-rao

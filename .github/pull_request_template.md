@@ -1,0 +1,3 @@
+- [ ] both hosts evaluate (CI green)
+- [ ] I read the flake.lock diff (inputs younger than 14 days flagged)
+- [ ] security review updated if trust boundaries changed

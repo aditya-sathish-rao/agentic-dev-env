@@ -152,16 +152,16 @@ selene.toml           Lua lint rules (.selene/vim.yml defines Neovim globals)
 
 One guide per topic; this README stays what this is, the quick start and the layout.
 
-| Guide                                                    | What it owns                                                                                               |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [Setup guide](docs/guides/setup.md)                      | a fresh Mac: personal values, the five steps, the checklist, how a rebuild works                           |
-| [Day to day](docs/guides/day-to-day.md)                  | what needs a rebuild, the cheat sheet, the checks every commit runs                                        |
-| [The agent crew](docs/guides/crew.md)                    | the cast, what `mate` does, the model and effort settings, the global instructions and skills              |
-| [Secrets](docs/guides/secrets.md)                        | the vault policy, per-launch injection, rotation, and the `av scan` findings                               |
-| [Adapting this to your machine](docs/guides/adapting.md) | another user, home, host, config file, Homebrew app, tap or model, and the [ADR index](docs/adr/README.md) |
-| [Troubleshooting](docs/guides/troubleshooting.md)        | symptom, cause and fix                                                                                     |
-| [Mini bring-up](docs/guides/mini-bringup.md)             | the headless Mac mini: what it adds, rebuilding it, the bring-up gates still open                          |
-| [Adding a machine](docs/guides/add-a-machine.md)         | a third machine, from the template                                                                         |
+| Guide                                                    | What it owns                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Setup guide](docs/guides/setup.md)                      | a fresh Mac: personal values, the five steps, the checklist, how a rebuild works                                         |
+| [Day to day](docs/guides/day-to-day.md)                  | what needs a rebuild, the cheat sheet, the checks every commit runs                                                      |
+| [The agent crew](docs/guides/crew.md)                    | the cast, what `mate` does, the model and effort settings, the global instructions and skills                            |
+| [Secrets](docs/guides/secrets.md)                        | the vault policy, per-launch injection, rotation, and the `av scan` findings                                             |
+| [Adapting this to your machine](docs/guides/adapting.md) | another user, home, host, config file, Homebrew app, tap or model, and where the [ADRs](docs/adr/README.md) are recorded |
+| [Troubleshooting](docs/guides/troubleshooting.md)        | symptom, cause and fix                                                                                                   |
+| [Mini bring-up](docs/guides/mini-bringup.md)             | the headless Mac mini: what it adds, rebuilding it, the bring-up gates still open                                        |
+| [Adding a machine](docs/guides/add-a-machine.md)         | a third machine, from the template                                                                                       |
 
 ## Glossary
 

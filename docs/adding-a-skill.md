@@ -68,8 +68,8 @@ repo.
 ## Record the decision
 
 A skill that is not obvious from the code gets an ADR in `docs/adr/`, numbered after the last
-one, with `Status`, `Date`, `Context`, `Decision`, and `Consequences`. Add a row for it to the
-ADR table in [the adapting guide](guides/adapting.md). See
+one, with `Status`, `Date`, `Context`, `Decision`, and `Consequences`. Add a row for it to
+[the ADR index](adr/README.md). See
 [ADR-0007](adr/0007-engineering-principles-are-skills.md) for how
 skills are linked and [ADR-0013](adr/0013-graphify-is-a-crew-tool.md) for a vendored
 skill.
@@ -79,6 +79,6 @@ skill.
 1. Create `home/.agents/skills[-primary|-mini]/<name>/SKILL.md` with valid frontmatter.
 2. `name` equals the directory name; the name is unique across the three directories.
 3. Vendored: unedited, pinned commit recorded in the crew guide.
-4. Non-obvious: an ADR plus a row in the adapting guide's ADR table.
+4. Non-obvious: an ADR plus a row in [the ADR index](adr/README.md).
 5. Run `.githooks/check --all` and `./rebuild.sh`, then confirm the skill appears under
    `~/.agents/skills/<name>`.

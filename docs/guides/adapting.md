@@ -12,16 +12,5 @@ Most of this needs no changes, because the identity is dynamic.
 
 ## Design decisions (ADRs)
 
-Decisions that are not obvious from the code are recorded in [`docs/adr/`](../adr).
-
-| ADR                                                      | Decision                                           |
-| -------------------------------------------------------- | -------------------------------------------------- |
-| [0001](../adr/0001-homebrew-taps-stay-mutable.md)        | Homebrew taps stay mutable (superseded by 0015)    |
-| [0003](../adr/0003-accepted-homebrew-writable-risk.md)   | Accepted risk: `/opt/homebrew` is user-writable    |
-| [0004](../adr/0004-build-as-user-activate-as-root.md)    | Build as the user, activate as root                |
-| [0005](../adr/0005-pi-only-harness.md)                   | Pi is the only agent harness                       |
-| [0006](../adr/0006-homebrew-is-additive.md)              | Homebrew is additive, never prunes                 |
-| [0007](../adr/0007-engineering-principles-are-skills.md) | Engineering principles are skills                  |
-| [0008](../adr/0008-vscode-owns-its-settings.md)          | VS Code owns its settings file                     |
-| [0013](../adr/0013-graphify-is-a-crew-tool.md)           | Graphify is a crew tool, read-only for agents      |
-| [0015](../adr/0015-homebrew-taps-are-immutable.md)       | Homebrew taps are immutable; no activation upgrade |
+Decisions that are not obvious from the code are recorded in [`docs/adr/`](../adr); its
+[README](../adr/README.md) indexes every record and its status.

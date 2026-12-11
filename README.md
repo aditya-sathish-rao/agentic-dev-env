@@ -78,6 +78,7 @@ git clone https://github.com/aditya-sathish-rao/agentic-dev-env.git ~/github/age
 cd ~/github/agentic-dev-env
 cp personal.nix.example personal.nix   # then edit: model, provider, key secret, App id, fork
 nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#rebuild -- --mini
+                              # no nix yet? run ./rebuild.sh instead (see the setup guide)
 mate                          # run this in a new terminal (see the setup guide)
 ```
 

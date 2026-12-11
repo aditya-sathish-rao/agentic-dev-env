@@ -81,8 +81,6 @@ nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#re
 mate
 ```
 
-`nix run .#rebuild` is the only entry point, and it is idempotent. A Mac with no nix yet is the one exception, because there is nothing to evaluate a flake with: the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and takes over from there.
-
 Between the rebuild and `mate` are the steps only you can do: install the companion CLIs, start Automic Vault, store the model key, harden `gh` and encrypt the SSH key. The [setup guide](docs/guides/setup.md) has them in order, with a checklist at the end.
 
 ## Repository layout

@@ -73,12 +73,12 @@ nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#re
 
 Every command a person runs here is a flake app. An app needs nix and nothing else, so a fresh machine installs no second tool to be able to run one, and no README command can drift from the script behind it: each app is a two-line wrapper around the script that already owns the behaviour.
 
-| Run                                         | To                                                                            |
-| ------------------------------------------- | ----------------------------------------------------------------------------- |
-| `nix run .#rebuild`                         | build and activate this machine; `nix run .#rebuild -- --mini` on the mini    |
-| `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode |
-| `nix run .#update-pins -- <tool> [version]` | the only writer of the crew tool pins                                         |
-| `nix run .#verify-mini`                     | the mini's health check: one PASS or FAIL line per service                    |
+| Run                                         | To                                                                                                                          |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `nix run .#rebuild`                         | build and activate this machine; `nix run .#rebuild -- --mini` on the mini                                                  |
+| `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode                                               |
+| `nix run .#update-pins -- <tool> [version]` | the only writer of the crew tool pins                                                                                       |
+| `nix run .#verify-mini`                     | the mini's health check: one PASS or FAIL line per service; task C1 is not built yet, so it exits non-zero until that lands |
 
 Run one from anywhere inside the clone, and put its own arguments after `--`, which is how `nix run` separates its flags from the app's. A Mac with no nix yet is the one exception, because there is nothing to evaluate a flake with: the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and takes over from there.
 

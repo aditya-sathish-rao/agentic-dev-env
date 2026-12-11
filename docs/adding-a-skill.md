@@ -54,11 +54,11 @@ self-contained; do not reach into another skill's files.
 the next re-copy does not lose local edits. That means:
 
 - Do not edit the body, the frontmatter, or add sections. If you need a local note, put it in
-  the ADR or the README, not in the file.
-- Record the upstream URL and the exact commit in the README's vendored-skills list (both
-  `README.md` and `docs/README.md`). Pin a commit, never a branch.
-- To update, re-copy from the pinned commit and bump the commit in the README and in the ADR
-  that introduced the skill.
+  the ADR or the crew guide, not in the file.
+- Record the upstream URL and the exact commit in the vendored-skills list in
+  [the crew guide](guides/crew.md). Pin a commit, never a branch.
+- To update, re-copy from the pinned commit and bump the commit in the crew guide and in the
+  ADR that introduced the skill.
 
 `.githooks/check` skips `home/.agents/skills/*` from the formatters and linters, so a vendored
 file is not reformatted. A first-party skill is skipped too; format it by hand to match the
@@ -68,7 +68,8 @@ repo.
 
 A skill that is not obvious from the code gets an ADR in `docs/adr/`, numbered after the last
 one, with `Status`, `Date`, `Context`, `Decision`, and `Consequences`. Add a row for it to the
-ADR table in `README.md`. See [ADR-0007](adr/0007-engineering-principles-are-skills.md) for how
+ADR table in [the adapting guide](guides/adapting.md). See
+[ADR-0007](adr/0007-engineering-principles-are-skills.md) for how
 skills are linked and [ADR-0013](adr/0013-graphify-is-a-crew-tool.md) for a vendored
 skill.
 
@@ -76,7 +77,7 @@ skill.
 
 1. Create `home/.agents/skills[-primary|-mini]/<name>/SKILL.md` with valid frontmatter.
 2. `name` equals the directory name; the name is unique across the three directories.
-3. Vendored: unedited, pinned commit recorded in both READMEs.
-4. Non-obvious: an ADR plus a row in the README ADR table.
+3. Vendored: unedited, pinned commit recorded in the crew guide.
+4. Non-obvious: an ADR plus a row in the adapting guide's ADR table.
 5. Run `.githooks/check --all` and `./rebuild.sh`, then confirm the skill appears under
    `~/.agents/skills/<name>`.

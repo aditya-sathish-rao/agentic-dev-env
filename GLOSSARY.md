@@ -180,7 +180,7 @@ The prompt Automic Vault shows when something asks for a secret. Granting **Allo
 
 ### scan finding
 
-A result reported by `av scan`, with a severity such as HIGH or medium. A finding is fixed, accepted with a reason, or left as a manual step. The current list is in the README's [security scan section](README.md#security-scan-findings).
+A result reported by `av scan`, with a severity such as HIGH or medium. A finding is fixed, accepted with a reason, or left as a manual step. The current list is the [scan findings](docs/guides/secrets.md#security-scan-findings) in the secrets guide.
 
 ---
 

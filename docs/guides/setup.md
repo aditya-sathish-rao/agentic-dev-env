@@ -3,9 +3,7 @@
 Provision a fresh Mac, or re-apply changes to one that already runs this repo: what the rebuild
 installs, and the few steps only you can do.
 
-Part of the [agentic-dev-env README](../../README.md). The rest of the README has
-[what this is](../../README.md#the-idea) and the
-[repository layout](../../README.md#repository-layout); the other guides are indexed there.
+Part of the [agentic-dev-env README](../../README.md), which indexes every guide.
 
 ## What you get
 

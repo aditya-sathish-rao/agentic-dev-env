@@ -13,7 +13,7 @@ Not every config file is delivered the same way. There are three delivery modes,
 flowchart LR
     subgraph REPO["Repo"]
         P["home/... configs<br/>wezterm, nvim, herdr, pi, skills"]
-        G["Content written in home.nix<br/>~/.config/git/config"]
+        G["Content written in modules/home/home.nix<br/>~/.config/git/config"]
         V["home/.config/vscode/settings.json"]
     end
 
@@ -28,14 +28,14 @@ flowchart LR
     V -- "copied once if missing" --> L3
 
     L1 -. "edit in the repo: instant" .-> L1
-    L2 -. "edit home.nix, then nix run .#rebuild" .-> L2
+    L2 -. "edit modules/home/home.nix, then nix run .#rebuild" .-> L2
     L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
 ```
 
 | Mode          | Used for                                                                   | To change it                                                                                    |
 | ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild.**                                                      |
-| **Generated** | `~/.config/git/config`                                                     | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                             |
+| **Generated** | `~/.config/git/config`                                                     | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                |
 | **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
 
 VS Code is the odd one out because its atomic saves cannot write through a link into the read-only Nix store. See [ADR-0008](../adr/0008-vscode-owns-its-settings.md).
@@ -72,21 +72,21 @@ nix run .#check -- --staged  # changed files, what the hook runs
 
 ## Day to day cheat sheet
 
-| I want to...                                                     | Do this                                                                                                                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apply a change to `home.nix`, `configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                             |
-| Change wezterm, neovim, herdr, pi or skill configs               | Edit the file under `home/`. No rebuild                                                                                                                                   |
-| Change the default model                                         | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                             |
-| Change VS Code settings                                          | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                  |
-| Change git config                                                | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                       |
-| Update pi                                                        | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini). **Do not** run `pi update pi`: the installed copy lives in the read-only store                 |
-| Update the Automic Vault tap                                     | `nix flake update automic-vault-tap`, `nix run .#rebuild`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                              |
-| Add a skill for every machine                                    | Add a directory under `home/.agents/skills`. No `home.nix` change                                                                                                         |
-| Add a skill for one machine only                                 | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `home.nix` change                                                                   |
-| Add a new config file                                            | Add a `$HOME`-relative target and repo path to the link table in `home.nix` via `config.lib.file.mkOutOfStoreSymlink`, then `nix run .#rebuild` (`-- --mini` on the mini) |
-| Add a Homebrew app                                               | Add it to `configuration.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                         |
-| Remove a Homebrew app                                            | Remove it from `configuration.nix`, **and** `brew uninstall --cask <name>` (Homebrew is additive)                                                                         |
-| Store or rotate a secret                                         | `av save NAME`                                                                                                                                                            |
-| Run the checks by hand                                           | `nix run .#check`                                                                                                                                                         |
-| Bump a crew tool                                                 | `nix run .#update-pins -- gh-axi 0.1.52`                                                                                                                                  |
-| Check the mini                                                   | `nix run .#verify-mini`; task C1 is not built yet, so it exits non-zero until that lands                                                                                  |
+| I want to...                                                                                 | Do this                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apply a change to `modules/home/home.nix`, `modules/darwin/configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                                          |
+| Change wezterm, neovim, herdr, pi or skill configs                                           | Edit the file under `home/`. No rebuild                                                                                                                                                |
+| Change the default model                                                                     | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                                          |
+| Change VS Code settings                                                                      | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                               |
+| Change git config                                                                            | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                       |
+| Update pi                                                                                    | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini). **Do not** run `pi update pi`: the installed copy lives in the read-only store                              |
+| Update the Automic Vault tap                                                                 | `nix flake update automic-vault-tap`, `nix run .#rebuild`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                                           |
+| Add a skill for every machine                                                                | Add a directory under `home/.agents/skills`. No `modules/home/home.nix` change                                                                                                         |
+| Add a skill for one machine only                                                             | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `modules/home/home.nix` change                                                                   |
+| Add a new config file                                                                        | Add a `$HOME`-relative target and repo path to the link table in `modules/home/home.nix` via `config.lib.file.mkOutOfStoreSymlink`, then `nix run .#rebuild` (`-- --mini` on the mini) |
+| Add a Homebrew app                                                                           | Add it to `modules/darwin/configuration.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                       |
+| Remove a Homebrew app                                                                        | Remove it from `modules/darwin/configuration.nix`, **and** `brew uninstall --cask <name>` (Homebrew is additive)                                                                       |
+| Store or rotate a secret                                                                     | `av save NAME`                                                                                                                                                                         |
+| Run the checks by hand                                                                       | `nix run .#check`                                                                                                                                                                      |
+| Bump a crew tool                                                                             | `nix run .#update-pins -- gh-axi 0.1.52`                                                                                                                                               |
+| Check the mini                                                                               | `nix run .#verify-mini`; task C1 is not built yet, so it exits non-zero until that lands                                                                                               |

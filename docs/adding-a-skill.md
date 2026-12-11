@@ -1,8 +1,9 @@
 # Adding a skill
 
-A skill is a directory under `home/.agents/` with a `SKILL.md` inside. `home.nix` links every
-directory it finds, one level deep, into `~/.agents/skills` (pi and Copilot) and
-`~/.claude/skills` (Claude Code). Adding a skill is adding a directory - no edit to `home.nix`.
+A skill is a directory under `home/.agents/` with a `SKILL.md` inside. `modules/home/home.nix` links
+every directory it finds, one level deep, into `~/.agents/skills` (pi and Copilot) and
+`~/.claude/skills` (Claude Code). Adding a skill is adding a directory - no edit to
+`modules/home/home.nix`.
 
 ## Where it goes
 
@@ -16,7 +17,7 @@ Pick the directory by who should get the skill:
 
 The host comes from the configuration name in `flake.nix`, not from the environment, so CI
 evaluates both host directories. A skill name must be unique across all three directories;
-`home.nix` asserts this and fails the build on a duplicate.
+`modules/home/home.nix` asserts this and fails the build on a duplicate.
 
 The Linux guest does not link `home/.agents/skills` yet, so a skill here does not reach crew
 mates inside the VM. That wiring is a separate change.

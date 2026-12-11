@@ -21,8 +21,9 @@ machine that does not exist yet is [adding a machine](add-a-machine.md).
   `[ "host" ]` only. See [crew-targets.nix](../../modules/darwin/crew-targets.nix).
 - **No editor.** The VS Code cask and its home module are primary-only, because the mini has
   nobody looking at a screen.
-- **Its own skills.** A skill only one machine gets goes in `home/.agents/skills-primary` or
-  `home/.agents/skills-mini`; the mini's never appears on the primary Mac and the reverse.
+
+The skill directory that is the mini's alone (`home/.agents/skills-mini`) belongs to
+[the agent crew](crew.md#global-instructions-and-skills), which owns how skills are wired.
 
 ## Rebuilding it
 
@@ -30,15 +31,9 @@ machine that does not exist yet is [adding a machine](add-a-machine.md).
 nix run .#rebuild -- --mini
 ```
 
-With no flag the rebuild builds `primary`, so a bare `nix run .#rebuild` on the mini would build
-the wrong machine. `AGENTIC_DEV_ENV_HOST=mini` does the same thing for automation, but a flag and
-that variable must agree: a flag that disagrees is an error rather than a silent override.
-
-The mini builds a reviewed commit only. Before it builds, the script fetches `origin/main` and
-refuses unless `HEAD` is exactly `origin/main`, and it refuses `--allow-dirty`, which is valid
-on the primary Mac only. A crewmate on a host target can edit the checkout root later activates,
-so what the mini activates has to be what a human already reviewed. Push the commit and have it
-reviewed first.
+The mini is a host target, so the host flag in [the setup guide](setup.md#how-a-rebuild-works) and
+the reviewed-checkout rule in [adding a machine](add-a-machine.md#6-rebuild-it) both apply to it:
+push the commit and have it reviewed before the mini will build it.
 
 ## The health check
 

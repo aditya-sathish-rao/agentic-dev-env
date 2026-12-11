@@ -119,10 +119,12 @@ flowchart TD
 ```text
 identity.nix          username, home directory and host, read from the environment
 identity-guard.sh     the identity refusal sourced by rebuild.sh, tested without root
-tools.nix             formatters and linters, shared by home.nix and the dev shell
+tools.nix             formatters and linters, shared by modules/home/home.nix and the dev shell
 flake.nix             inputs pinned by flake.lock (nixpkgs, nix-darwin, home-manager,
-                      nix-homebrew, automic-vault/isotopes tap, pi, headless); evaluated impurely
-lib/                  mk-darwin.nix builds a host file into a darwin configuration; guest-home.nix
+                      nix-homebrew, automic-vault/isotopes tap, pi, crew-sandbox, headless);
+                      evaluated impurely
+lib/                  mk-darwin.nix builds a host file into a darwin configuration;
+                      guest-home.nix is the guest's Linux home-manager configuration
 hosts/primary/        this Mac: the shared base, plus the VS Code cask and its home module
 hosts/mini/           the headless Mac mini: the shared base, the headless layer, both crew targets
 hosts/_template/      what a third machine is copied from

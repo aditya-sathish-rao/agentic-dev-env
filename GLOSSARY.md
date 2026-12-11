@@ -4,7 +4,7 @@ The words [agentic-dev-env](README.md) uses in its own, narrow sense. If a term 
 
 ## How to use this page
 
-- **First time through?** Read [The concept map](#the-concept-map), then the sections in order. They follow the README: the machine, config delivery, secrets, the agent crew and its sandbox, and the checks.
+- **First time through?** Read [The concept map](#the-concept-map), then the sections in order. They follow the [guides](README.md#guides): the machine, config delivery, secrets, the agent crew and its sandbox, and the checks.
 - **Looking for one term?** Use the [A to Z index](#a-to-z-index).
 - **Hit a command you do not recognise?** See [Commands at a glance](#commands-at-a-glance).
 

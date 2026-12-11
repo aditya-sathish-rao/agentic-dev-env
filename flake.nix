@@ -12,10 +12,8 @@
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-
-    # The one agent harness every first mate and crewmate runs. Its package brings
-    # its own Node and model catalog, so `pi` and everything it needs come from
-    # here, pinned by flake.lock instead of a global npm install.
+    # The agent harness every first mate and crewmate runs; its package brings its
+    # own Node and model catalog, so pi comes from here, not a global npm install.
     pi.url = "github:earendil-works/pi/stable";
 
     crew-sandbox = {
@@ -30,19 +28,15 @@
     };
 
     # The headless layer for a Mac with no keyboard, screen or person in front of
-    # it: never sleep, start after a power cut, key-only sshd, and the automatic
-    # sign-in that lets a launchd user agent start without anyone logging in.
-    #
-    # Pinned to a commit rather than a branch: the repository has no tagged
-    # releases, and this module changes system settings with admin rights.
+    # it: never sleep, survive a power cut, key-only sshd, and the automatic sign-in
+    # a launchd user agent needs. Pinned to a commit because it changes admin settings.
     headless = {
       url = "github:kunchenguid/headless/e9168b7977b39c488241fbfb62bbb12268cd2862";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-darwin.follows = "nix-darwin";
     };
 
-    # Homebrew tap with the Automic Vault cask (it is not in homebrew-cask).
-    # Pinned by flake.lock and installed as a declarative tap; see configuration.nix.
+    # Homebrew tap with the Automic Vault cask, which is not in homebrew-cask.
     automic-vault-tap = {
       url = "github:automic-vault/homebrew-isotopes";
       flake = false;
@@ -50,206 +44,109 @@
   };
 
   outputs =
-    {
-      nix-darwin,
-      home-manager,
-      nix-homebrew,
-      automic-vault-tap,
+    inputs@{
       nixpkgs,
-      pi,
+      home-manager,
       crew-sandbox,
-      headless,
       ...
     }:
     let
-      identity = import ./identity.nix;
-      piPackage = pi.packages.${builtins.currentSystem}.default;
-      # Every personal value - model, provider, key secret, proxy upstream, GitHub
-      # App id, firstmate fork - comes from one gitignored file. See nix/personal.nix.
-      personal = import ./nix/personal.nix;
-
-      # Output attribute names must be pure: home-manager re-evaluates this flake
-      # without --impure inside the guest, and builtins.currentSystem is not there.
+      # Personal values live in one gitignored file, with an optional per-host
+      # overlay merged over it on that host only; the host is the configuration
+      # name, so the loader never guesses. See nix/personal.nix.
+      personalFor = host: import ./nix/personal.nix { inherit host; };
+      # The guest's home is one output, so it needs one machine's merged values:
+      # the host that runs the `vm` target, which checks/invariants.nix asserts.
+      guestHost = "mini";
+      guestPersonal = personalFor guestHost;
+      # Output names stay pure: home-manager re-evaluates this flake inside the guest.
       systems = [
         "aarch64-darwin"
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system} system);
 
-      # One builder for every machine. A host file imports the shared base and
-      # adds only what is true of that machine; see docs/host-split-plan.md.
-      # hostName is the configuration name, handed down so a module can pick the
-      # per-host skill directory without reading the environment again.
-      mkDarwin =
-        hostName: hostModule:
-        nix-darwin.lib.darwinSystem {
-          specialArgs = {
-            inherit
-              identity
-              piPackage
-              crew-sandbox
-              automic-vault-tap
-              headless
-              hostName
-              personal
-              ;
-          };
-          modules = [
-            nix-homebrew.darwinModules.nix-homebrew
-            home-manager.darwinModules.home-manager
-            crew-sandbox.darwinModules.default
-            hostModule
-          ];
-        };
-
-      # The guest's user environment, evaluated for Linux and built inside the VM:
-      # this Mac has no Linux builder, and the guest has its own Nix.
-      #
-      # `nix/guest-pi.nix` overrides the two pi files crew-sandbox ships, so the
-      # guest's provider and model come from personal.nix rather than the module's
-      # DeepSeek default. Without it the gateway would forward to a vendor the
-      # operator may no longer hold a key for.
-      guestHome = home-manager.lib.homeManagerConfiguration {
-        pkgs = nixpkgs.legacyPackages.aarch64-linux;
-        modules = [
-          crew-sandbox.homeManagerModules.default
-          ./nix/guest-pi.nix
-          ./nix/guest-fleet.nix
-        ];
-        extraSpecialArgs = {
-          inherit personal;
-          # The fleet's tools. `check toolchain --expected-tools` asserts each of
-          # these resolves under /nix/store, so a tool that arrives from the
-          # distribution or /usr/local fails the gate rather than passing quietly.
-          #
-          # git and gh are here because a crewmate clones, commits and opens pull
-          # requests; herdr is the pane server the first mate spawns into. herdr is
-          # not in nixpkgs, so it comes from the pinned crew-tools set.
-          extraPackages = [
-            pi.packages.aarch64-linux.default
-            nixpkgs.legacyPackages.aarch64-linux.git
-            nixpkgs.legacyPackages.aarch64-linux.gh
-          ]
-          ++ builtins.attrValues (
-            import ./nix/crew-tools/default.nix {
-              pkgs = nixpkgs.legacyPackages.aarch64-linux;
-            }
-          );
-        };
+      identity = import ./identity.nix;
+      mkDarwin = import ./lib/mk-darwin.nix { inherit inputs identity personalFor; };
+      guestHome = import ./lib/guest-home.nix {
+        inherit inputs;
+        personal = guestPersonal;
       };
-
-      # One builder for every machine. A host file imports the shared base and
-      # adds only what is true of that machine; see docs/host-split-plan.md.
-      primary = mkDarwin "primary" ./primary.nix;
-      mini = mkDarwin "mini" ./mini.nix;
-
-      # The host services and the guest must name the same provider. They are two
-      # separate configurations, so nothing but this check stops them drifting
-      # apart again. It reads the settled values, not the inputs: the guest's
-      # rendered JSON and the flags launchd would actually be given.
-      #
-      # Read the guest's rendered pi files defensively: if the override is gone the
-      # module ships `source` instead of `text`, and home-manager leaves `text` null.
-      # A missing attribute here would surface as an opaque evaluation error rather
-      # than this check's own message.
-      guestFileText =
-        name:
-        let
-          text = guestHome.config.home.file.${name}.text or null;
-        in
-        if builtins.isString text then text else "";
-      guestModels =
-        let
-          text = guestFileText ".pi/agent/models.json";
-        in
-        if text == "" then { } else builtins.fromJSON text;
-      guestSettings =
-        let
-          text = guestFileText ".pi/agent/settings.json";
-        in
-        if text == "" then { } else builtins.fromJSON text;
-      # A missing provider is the drift this check exists to catch. Defaulting to an
-      # empty set makes the comparisons below false, so the check fails with its own
-      # message instead of an "attribute does not exist" evaluation error.
-      guestProvider = guestModels.providers.${personal.model.provider} or { };
-      proxyArgs = primary.config.services.crew-sandbox._proxyArgs;
-      brokerArgs = primary.config.services.crew-sandbox._brokerArgs;
-      hasFlag =
-        args: flag: value:
-        nixpkgs.lib.hasInfix "--${flag} ${value}" (nixpkgs.lib.concatStringsSep " " args);
-      # The guest's toolchain gate asserts each of these resolves under /nix/store, so
-      # a tool that arrives from the distribution fails rather than passing quietly.
-      guestToolNames = map (p: p.name) guestHome.config.home.packages;
-      hasGuestTool = name: builtins.any (n: nixpkgs.lib.hasPrefix "${name}-" n) guestToolNames;
-      miniHomebrewStateOwner =
-        let
-          cfg = mini.config;
-          setup = cfg.system.activationScripts.setup-homebrew.text;
-        in
-        nixpkgs.lib.hasInfix ("/usr/sbin/chown -R " + nixpkgs.lib.escapeShellArg cfg.homebrew.user) setup
-        && nixpkgs.lib.hasInfix (nixpkgs.lib.escapeShellArg (cfg.homebrew.prefix + "/var/homebrew")) setup;
-      modelWiringCorrect =
-        (guestProvider.api or null) == "openai-completions"
-        && (guestProvider.baseUrl or null) == "http://host.lima.internal:3130/model"
-        && (guestProvider.apiKey or null) == "!cat /etc/crew-model-token"
-        && (guestSettings.defaultProvider or null) == personal.model.provider
-        && (guestSettings.defaultModel or null) == personal.model.name
-        && (guestSettings.defaultThinkingLevel or null) == personal.model.thinkingLevel
-        && hasFlag proxyArgs "model-upstream" personal.model.upstream
-        && hasFlag proxyArgs "model-key-env" personal.model.keySecret
-        && hasFlag brokerArgs "app-id" personal.githubApp.id
-        # `check toolchain --expected-tools "pi git gh herdr"` must be able to pass.
-        && hasGuestTool "pi"
-        && hasGuestTool "git"
-        && hasGuestTool "gh"
-        && hasGuestTool "herdr";
-      # Every target is evaluated, not just the ones this machine runs. A host file
-      # that names a target whose modules no longer evaluate should fail here rather
-      # than on the machine it names.
-      #
-      # The placement is pinned rather than derived from the modules, because it is
-      # the decision docs/host-split-plan.md records; a host file silently losing a
-      # target is exactly the drift this catches.
-      hosts = {
-        inherit primary mini;
-      };
-      targetsOf = host: hosts.${host}.config.crew.targets;
-      expectedTargets = {
-        # The laptop: the crew runs in the operator's own account.
-        primary = [ "host" ];
-        # The mini: the host crew uses the operator's account; the guest supplies
-        # the isolation boundary.
-        mini = [
-          "host"
-          "vm"
-        ];
-      };
-      allTargets = nixpkgs.lib.unique (nixpkgs.lib.concatMap targetsOf (builtins.attrNames hosts));
-      knownTargets = [
-        "host"
-        "vm"
-      ];
-      targetsCorrect =
-        # Every named target is one the option knows about.
-        builtins.all (t: builtins.elem t knownTargets) allTargets
-        # Each host runs exactly the placement the plan records.
-        && builtins.all (host: targetsOf host == expectedTargets.${host}) (builtins.attrNames hosts)
-        # The guest's home config is what the `vm` target runs, so it must evaluate
-        # whenever any host claims that target.
-        && (
-          !(builtins.elem "vm" allTargets)
-          || (guestHome.config.home.activationPackage.drvPath or null) != null
-        );
+      primary = mkDarwin "primary" ./hosts/primary/default.nix;
+      mini = mkDarwin "mini" ./hosts/mini/default.nix;
+      # The add-a-machine template, built as a host so checks/ can evaluate it and
+      # a template that no longer imports what exists fails the gate instead of
+      # rotting quietly. It is not a darwinConfiguration: it is nobody's machine,
+      # and no output names it. The name handed to the builder is `primary`
+      # because modules/home/home.nix links home/.agents/skills-<hostName>, and the
+      # template has no skills directory of its own; everything a new host gets
+      # from this repository is still evaluated.
+      template = mkDarwin "primary" ./hosts/_template/default.nix;
     in
     {
-      # Same tools the checks need, so CI does not pick them up from a runner's
-      # registry: nix develop --impure --command ./.githooks/check --all
+      # Same tools the checks need, so CI does not read them from a registry.
       devShells = forAllSystems (
         systemPkgs: _: {
-          default = systemPkgs.mkShell {
-            packages = import ./tools.nix { pkgs = systemPkgs; };
-          };
+          default = systemPkgs.mkShell { packages = import ./tools.nix { pkgs = systemPkgs; }; };
         }
+      );
+
+      # The commands a person runs, as flake apps rather than a justfile: a fresh
+      # machine has nix and nothing else, so the runner adds no tool to install
+      # and no second copy of a command to keep in step.
+      #
+      # Each app is a thin wrapper around the script or nix invocation that
+      # already owns the behaviour, so the app cannot drift from it. The checkout
+      # is resolved when the app runs, not when it is built: the app is executed
+      # from the store copy of this flake, while every one of these has to act on
+      # the working tree the person is standing in.
+      apps = forAllSystems (
+        systemPkgs: _:
+        nixpkgs.lib.mapAttrs
+          (
+            name: command:
+            let
+              runner = systemPkgs.writeShellApplication {
+                inherit name;
+                # git resolves the checkout; it is the only thing the wrapper
+                # itself calls.
+                runtimeInputs = [ systemPkgs.git ];
+                text = ''
+                  repo=$(git rev-parse --show-toplevel 2>/dev/null) || {
+                    echo "${name}: run this from inside the agentic-dev-env checkout" >&2
+                    exit 2
+                  }
+                  cd "$repo"
+                  ${command}
+                '';
+              };
+            in
+            {
+              type = "app";
+              program = "${runner}/bin/${name}";
+            }
+          )
+          {
+            # Provision a fresh machine or re-apply changes. --mini picks the headless
+            # Mac mini; with no flag this is the primary Mac.
+            rebuild = ''exec ./rebuild.sh "$@"'';
+
+            # With no arguments, the gate CI runs: every tracked file, the identity
+            # and doc checks, and a flake evaluation. --staged is the hook's mode.
+            check = ''
+              if [[ $# -eq 0 ]]; then
+                set -- --all
+              fi
+              exec nix develop --impure --command ./.githooks/check "$@"
+            '';
+
+            # The only writer of nix/crew-tools/pins.nix: update-pins <tool> [version].
+            update-pins = ''exec ./nix/crew-tools/update.sh "$@"'';
+
+            # The mini's health check. scripts/verify-mini.sh is task C1 and does not
+            # exist yet; this app is wired to the path that script will occupy.
+            verify-mini = ''exec ./scripts/verify-mini.sh "$@"'';
+          }
       );
 
       # Buildable without switching the system, so CI can prove every pin.
@@ -260,7 +157,6 @@
             name = "crew-tools";
             paths = builtins.attrValues (import ./nix/crew-tools/default.nix { pkgs = systemPkgs; });
           };
-
           crew-sandbox = crew-sandbox.packages.${system}.default;
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-linux") {
@@ -270,87 +166,25 @@
       );
 
       homeConfigurations."agent@aarch64-linux" = guestHome;
+      darwinConfigurations = { inherit primary mini; };
 
-      # One builder for every machine. A host file imports the shared base and
-      # adds only what is true of that machine; see docs/host-split-plan.md.
-      darwinConfigurations = {
-        inherit primary mini;
-      };
-
-      # A buildable assertion, so `nix flake check` and the pre-commit hook fail
-      # when the host and guest stop naming the same provider. The failure is a
-      # build-time `exit 1` with a readable message rather than a `throw`, because a
-      # throw during evaluation surfaces as an opaque "attribute does not exist".
+      # One derivation per clause, one message per failure; Darwin only, since the
+      # guest's gate runs inside the VM. See checks/default.nix.
       checks = forAllSystems (
         systemPkgs: system:
-        nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
-          crew-sandbox-model-wiring = systemPkgs.runCommand "agentic-dev-env-crew-sandbox-model-wiring" { } (
-            if modelWiringCorrect then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "crew-sandbox model wiring does not match personal.nix:" >&2
-                echo "  the host gateway and the guest's pi config must name the same provider," >&2
-                echo "  model and upstream. See nix/guest-pi.nix and personal.nix." >&2
-                exit 1
-              ''
-          );
-
-          # The targets are a placement decision, so a host file that loses one
-          # fails here. This is the check that catches a module gated on the wrong
-          # target.
-          crew-targets = systemPkgs.runCommand "agentic-dev-env-crew-targets" { } (
-            if targetsCorrect then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "crew.targets does not match the modules each host imports:" >&2
-                echo "  primary: ${builtins.toJSON (targetsOf "primary")}" >&2
-                echo "  mini:    ${builtins.toJSON (targetsOf "mini")}" >&2
-                echo "  the 'vm' target must leave the guest's home config evaluating." >&2
-                exit 1
-              ''
-          );
-
-          homebrew-state-owner = systemPkgs.runCommand "agentic-dev-env-homebrew-state-owner" { } (
-            if miniHomebrewStateOwner then
-              ''
-                mkdir -p $out
-              ''
-            else
-              ''
-                echo "mini Homebrew activation must restore var/homebrew ownership before bundle runs." >&2
-                exit 1
-              ''
-          );
-
-          # nixpkgs' darwin grammar bindings each name their parser dependency as
-          # the bare string "parser" until fixGrammarDylibs rewrites them, so every
-          # binding resolves against whichever grammar loaded first. It only shows
-          # with two grammars in one process, which a build-only gate cannot see:
-          # this imports four. See ADR-0013.
-          graphify-grammars-load =
-            systemPkgs.runCommand "agentic-dev-env-graphify-grammars-load"
-              {
-                nativeBuildInputs = [
-                  (import ./nix/crew-tools/default.nix { pkgs = systemPkgs; }).graphify.env
-                ];
-              }
-              ''
-                python3 - <<'PY'
-                from importlib.metadata import version
-                import tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust
-                for mod in (tree_sitter_bash, tree_sitter_go, tree_sitter_python, tree_sitter_rust):
-                    assert mod.language() is not None, mod.__name__
-                print("graphifyy", version("graphifyy"))
-                PY
-                mkdir -p $out
-              '';
-        }
+        nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") (
+          import ./checks {
+            pkgs = systemPkgs;
+            inherit
+              guestHome
+              guestHost
+              guestPersonal
+              primary
+              mini
+              template
+              ;
+          }
+        )
       );
     };
 }

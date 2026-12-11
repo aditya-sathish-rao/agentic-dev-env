@@ -21,7 +21,7 @@
 }:
 let
   # The same pin rebuild.sh reads. A single file, so the two cannot disagree.
-  expectedCommit = lib.removeSuffix "\n" (builtins.readFile ../home/firstmate/expected-commit);
+  expectedCommit = lib.removeSuffix "\n" (builtins.readFile ../../home/firstmate/expected-commit);
 
   # The first mate's clone. It is a git checkout rather than a store path because
   # firstmate writes into its own tree: config/, state and the worktree pool all
@@ -35,8 +35,9 @@ in
   # no tool set of its own.
 
   # The guest's `.pi/agent/models.json` and `settings.json` are declared in
-  # `nix/guest-pi.nix` and nowhere else: that module `mkForce`s them so they name
-  # the model personal.nix declares rather than crew-sandbox's DeepSeek default.
+  # `modules/guest/guest-pi.nix` and nowhere else: that module `mkForce`s them so
+  # they name the model personal.nix declares rather than crew-sandbox's DeepSeek
+  # default.
   # Defining them here too would be dead weight, because mkForce replaces the
   # whole entry and the copy here never rendered.
   #
@@ -111,5 +112,5 @@ in
   # The guest does not link home/.agents/skills as a whole, so the graphify skill
   # is linked on its own. The binary arrives through `extraPackages` in flake.nix
   # with no edit here.
-  home.file.".agents/skills/graphify".source = ../home/.agents/skills/graphify;
+  home.file.".agents/skills/graphify".source = ../../home/.agents/skills/graphify;
 }

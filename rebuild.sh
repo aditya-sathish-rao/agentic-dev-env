@@ -1,27 +1,17 @@
 #!/usr/bin/env bash
 # One entry point: provision a fresh macOS machine or re-apply changes. Safe to re-run.
+# The rules it applies live in scripts/lib/rebuild-lib.sh, which tests call
+# directly; this file is the order they run in, and the steps that change
+# something. Nothing here may run for an identity that is not the process.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-# The identity guard is a separate sourceable file so tests can exercise it
-# without running the rebuild.
+# The identity guard and the rebuild rules are separate sourceable files so tests
+# can exercise them without running the rebuild.
 # shellcheck source=/dev/null
 source "$DIR/identity-guard.sh"
-
-usage() {
-  cat <<'EOF'
-usage: ./rebuild.sh [--primary | --mini]
-
-  --primary   build and activate the primary Mac's configuration (the default)
-  --mini      build and activate the headless Mac mini's configuration
-
-The host is a configuration name from flake.nix, not the macOS hostname. With no
-flag it defaults to primary, so a bare ./rebuild.sh works on the Mac you sit at.
-On the mini, pass --mini: the default would build the wrong machine.
-AGENTIC_DEV_ENV_HOST is still honoured for automation, but a flag and that
-variable must agree.
-EOF
-}
+# shellcheck source=/dev/null
+source "$DIR/scripts/lib/rebuild-lib.sh"
 
 USER_NAME="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
 HOME_DIR="${AGENTIC_DEV_ENV_HOME:-$HOME}"
@@ -29,40 +19,8 @@ HOME_DIR="${AGENTIC_DEV_ENV_HOME:-$HOME}"
 # Which machine this is: a configuration name from flake.nix, not the macOS
 # hostname. Defaults to primary so a bare ./rebuild.sh works on the Mac you sit
 # at; the mini has to ask for itself with --mini.
-HOST=""
-for arg in "$@"; do
-  case "$arg" in
-    --primary) HOST=primary ;;
-    --mini) HOST=mini ;;
-    -h | --help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "==> host: unknown option '$arg'." >&2
-      usage >&2
-      exit 2
-      ;;
-  esac
-done
-
-if [[ -n "${AGENTIC_DEV_ENV_HOST:-}" ]]; then
-  if [[ -n "$HOST" && "$HOST" != "$AGENTIC_DEV_ENV_HOST" ]]; then
-    echo "==> host: --$HOST conflicts with AGENTIC_DEV_ENV_HOST=$AGENTIC_DEV_ENV_HOST." >&2
-    exit 1
-  fi
-  HOST="$AGENTIC_DEV_ENV_HOST"
-fi
-
-HOST="${HOST:-primary}"
-
-case "$HOST" in
-  primary | mini) ;;
-  *)
-    echo "==> host: AGENTIC_DEV_ENV_HOST must be primary or mini, got '$HOST'." >&2
-    exit 1
-    ;;
-esac
+parse_flags "$@"
+apply_host_env
 
 # Nothing below this point may run for an identity that is not the process.
 verify_identity || exit 1
@@ -87,6 +45,21 @@ if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install || true
   exit 1
 fi
+
+# Before the first step that changes anything, and before the build that hands a
+# store path to root: refuse a checkout no human reviewed.
+require_reviewed_checkout "$DIR" "$HOST" "$ALLOW_DIRTY"
+
+# A rebuild says what it is about to change and records what it activated. The
+# record lives under /var/db, which the build user cannot write, so nothing
+# running as that user can rewrite the baseline the next diff compares against.
+STATE_DIR=/var/db/agentic-dev-env
+STATE="$STATE_DIR/last-activated"
+
+# The diff and the confirmation are the last refusals before the machine is
+# touched, so a run that is declined leaves it exactly as it was.
+show_pending_changes "$DIR" "$STATE"
+confirm_activation
 
 echo "==> link: $HOME_DIR/.agentic-dev-env -> $DIR"
 if [[ -e "$HOME_DIR/.agentic-dev-env" && ! -L "$HOME_DIR/.agentic-dev-env" ]]; then
@@ -113,16 +86,19 @@ if [[ ! -x "$NIX" ]]; then
   fi
 fi
 
-# Then firstmate, the one mutable tree: it fast-forwards itself on /updatefirstmate.
-# Establish it here, before activation links into its config/, so a fresh machine
-# never needs a manual clone first. HTTPS needs no SSH key or vault on a new Mac.
+# Nix can read personal.nix now, so refuse a placeholder file before the build and
+# before the firstmate clone, which reads the same values.
+require_complete_personal "$DIR" "$NIX" "$HOST"
+
 FIRSTMATE="$HOME_DIR/firstmate"
 # The fork and upstream come from personal.nix, the same file the flake reads, so
-# no tracked file names a personal repository. A missing personal.nix falls back
-# to the generic defaults in nix/personal.nix, which have no fork to clone.
+# no tracked file names a personal repository. The host is passed in so the loader
+# applies this machine's personal.<host>.nix overlay, exactly as the flake does; a
+# missing personal.nix falls back to the generic defaults in nix/personal.nix,
+# which have no fork to clone.
 personal() {
   AGENTIC_DEV_ENV_PERSONAL="$DIR/personal.nix" "$NIX" eval --impure --raw \
-    --expr "let p = import $DIR/nix/personal.nix; in p.$1" 2>/dev/null || true
+    --expr "let p = import $DIR/nix/personal.nix { host = \"$HOST\"; }; in p.$1" 2>/dev/null || true
 }
 FIRSTMATE_URL="$(personal firstmate.fork)"
 FIRSTMATE_UPSTREAM="$(personal firstmate.upstream)"
@@ -138,43 +114,8 @@ if [[ -z "$FIRSTMATE_URL" ]]; then
   exit 1
 fi
 EXPECTED_COMMIT="$(<"$DIR/home/firstmate/expected-commit")"
-stub_backup=""
-if [[ -d "$FIRSTMATE" && ! -d "$FIRSTMATE/.git" ]]; then
-  # A previous activation can leave a config/ stub. Only a stub of links is safe
-  # to move aside; any real file means a human owns this directory.
-  unexpected=$(find "$FIRSTMATE" -type f -print -quit)
-  if [[ -n "$unexpected" ]]; then
-    echo "==> firstmate: $FIRSTMATE is not a git checkout and contains $unexpected; move it aside first." >&2
-    exit 1
-  fi
-  stub_backup="${FIRSTMATE}.hm-stub.$(date +%s)"
-  mv "$FIRSTMATE" "$stub_backup"
-  echo "==> firstmate: moved the activation stub to $stub_backup"
-fi
-if [[ ! -d "$FIRSTMATE/.git" ]]; then
-  echo "==> firstmate: clone $FIRSTMATE_URL -> $FIRSTMATE"
-  git clone "$FIRSTMATE_URL" "$FIRSTMATE"
-  git -C "$FIRSTMATE" remote add upstream "$FIRSTMATE_UPSTREAM"
-  # The pin has to sit on the fork's default branch. Resetting the branch to a
-  # commit off it would leave the clone unable to fast-forward on /updatefirstmate,
-  # which is the one workflow this clone exists for.
-  default_ref=$(git -C "$FIRSTMATE" symbolic-ref --quiet --short refs/remotes/origin/HEAD || echo origin/main)
-  if ! git -C "$FIRSTMATE" merge-base --is-ancestor "$EXPECTED_COMMIT" "$default_ref"; then
-    echo "==> firstmate: $EXPECTED_COMMIT is not on $default_ref; update home/firstmate/expected-commit." >&2
-    exit 1
-  fi
-  git -C "$FIRSTMATE" reset --hard "$EXPECTED_COMMIT"
-  if [[ -n "$stub_backup" ]]; then
-    rm -rf "$stub_backup"
-    echo "==> firstmate: removed the stub backup after a clean clone"
-  fi
-fi
-actual=$(git -C "$FIRSTMATE" rev-parse HEAD)
-if [[ "$actual" == "$EXPECTED_COMMIT" ]]; then
-  echo "==> firstmate: HEAD == expected $EXPECTED_COMMIT"
-else
-  echo "==> firstmate: HEAD $actual differs from expected $EXPECTED_COMMIT (reported only; self-update owns this tree)."
-fi
+ensure_firstmate_checkout "$FIRSTMATE" "$FIRSTMATE_URL" "$FIRSTMATE_UPSTREAM" "$EXPECTED_COMMIT"
+report_firstmate_head "$FIRSTMATE" "$EXPECTED_COMMIT"
 
 # Build as the user who owns the clone, then escalate only for activation. Root
 # cannot evaluate a git flake owned by another user (libgit2: "repository path is
@@ -196,4 +137,7 @@ fi
 
 echo "==> activate: $SYSTEM"
 sudo -H "${NIX%/*}/nix-env" --profile /nix/var/nix/profiles/system --set "$SYSTEM"
-exec sudo -H /nix/var/nix/profiles/system/activate
+# Not exec: the record has to be written after activation succeeds. A failed
+# activation still exits non-zero before it, because this script is set -e.
+sudo -H /nix/var/nix/profiles/system/activate
+record_activated_commit "$DIR" "$STATE_DIR" "$STATE"

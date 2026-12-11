@@ -23,4 +23,8 @@ jobs:
         run: |
           export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
           export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$HOME}"
+          # personal.nix is gitignored, so CI evaluates the loader's generic defaults
+          # and every one of them is a placeholder. Say that is intended: the rebuild
+          # refuses a placeholder file, and this is its documented way past that.
+          export AGENTIC_DEV_ENV_ALLOW_PLACEHOLDERS=1
           nix develop --impure --command ./.githooks/check --all

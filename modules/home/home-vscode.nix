@@ -14,7 +14,7 @@
 let
   vscodeSettings = pkgs.writeText "vscode-settings.json" (
     builtins.replaceStrings [ "@PROFILE_DIRECTORY@" ] [ config.home.profileDirectory ] (
-      builtins.readFile ./home/.config/vscode/settings.json
+      builtins.readFile ../../home/.config/vscode/settings.json
     )
   );
 in

@@ -1,6 +1,10 @@
 # Copy this file to personal.nix and edit it. personal.nix is gitignored, so your
 # values never enter git; this example is only the shape, with placeholders.
 #
+# A value that genuinely differs between your machines - a cheaper model on the
+# mini, a different provider - belongs in an overlay instead of a second copy of
+# this file. See the end of this file for its shape.
+#
 # Everything personal about this machine lives here: the model, its provider, the
 # name of the vault secret holding the model key, the upstream the host proxy
 # forwards to, the GitHub App id, and the firstmate fork. No other tracked file
@@ -33,8 +37,25 @@
     };
   };
 
-  # The GitHub App the crew-sandbox token broker mints installation tokens with.
-  githubApp.id = "0000000";
+  # The GitHub App the crew-sandbox token broker mints installation tokens with,
+  # and the policy that bounds it. The broker mints one token per task, for one
+  # repository, so a task cannot ask for a project other than the one it works on.
+  githubApp = {
+    id = "0000000";
+
+    # The installation the tokens are minted for: the number at the end of the
+    # App's settings URL, github.com/settings/installations/<id>. Install the App
+    # on exactly the repositories named below; GitHub refuses a token for anything
+    # outside the installation. Leave it empty to let the broker discover the only
+    # installation itself.
+    installationId = "00000000";
+
+    # Every repository the broker may mint for, as `owner/name` entries, and no
+    # others. The broker falls back to a compiled-in example naming a repository
+    # you do not have, so this list is never optional: the wiring check fails while
+    # it is empty or still that example.
+    repos = [ "<owner>/<repo>" ];
+  };
 
   # ./rebuild.sh clones firstmate from your fork, with upstream as a second remote
   # so a firstmate bump is a merge into the fork rather than a fetch.
@@ -43,3 +64,19 @@
     upstream = "https://github.com/kunchenguid/firstmate";
   };
 }
+
+# Per-host overlay: personal.<host>.nix, beside personal.nix.
+#
+# <host> is the configuration name - primary on the laptop, mini on the mini -
+# not the machine's hostname. The loader merges, in order, its own generic
+# defaults, personal.nix, then personal.<host>.nix, so an overlay wins on that
+# host alone and the other host keeps the shared value. personal.<host>.nix is
+# gitignored, like personal.nix itself.
+#
+# Copy the block below to personal.mini.nix and keep only what differs. It is a
+# partial file: every key it omits keeps the value from personal.nix.
+#
+# {
+#   model.name = "<provider>/<cheaper-model>";
+#   model.supervision.name = "<provider>/<cheapest-model>";
+# }

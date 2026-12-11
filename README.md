@@ -49,7 +49,7 @@ flowchart TB
 
     subgraph Repo["This repo: the source of truth"]
         direction TB
-        RB["rebuild.sh<br/>the only entry point"]
+        RB["nix run .#rebuild<br/>the only entry point"]
         FL["flake.nix + flake.lock<br/>pinned inputs"]
         CFG["configuration.nix<br/>system layer"]
         HM["home.nix<br/>user layer"]
@@ -89,7 +89,7 @@ flowchart TB
     LINKS -. "settings, instructions, skills" .-> FM
 ```
 
-**Reading the diagram:** you only ever run `rebuild.sh` (to build the machine) and `mate` (to use the crew). Everything in the middle is wiring that those two commands trigger.
+**Reading the diagram:** you only ever run `nix run .#rebuild` (to build the machine) and `mate` (to use the crew). Everything in the middle is wiring that those two commands trigger.
 
 ## What you get
 
@@ -114,9 +114,9 @@ Everything personal about this machine lives in one gitignored file at the repo 
 cp personal.nix.example personal.nix   # then edit it
 ```
 
-It holds the model and provider every agent starts on, the thinking levels, the supervision pin, the _name_ of the vault secret holding the model key, the upstream the host proxy forwards to, the GitHub App id, and the firstmate fork. A secret's name goes there; its value goes in Automic Vault. `nix/personal.nix` is the tracked loader: it merges your file over generic defaults, so a clone without `personal.nix` still evaluates. Because the file is untracked, `rebuild.sh` and `.githooks/check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`; a flake in a git repo cannot see untracked files any other way.
+It holds the model and provider every agent starts on, the thinking levels, the supervision pin, the _name_ of the vault secret holding the model key, the upstream the host proxy forwards to, the GitHub App id, the installation id and repository allowlist the token broker mints against, and the firstmate fork. A secret's name goes there; its value goes in Automic Vault. `nix/personal.nix` is the tracked loader: it merges your file over generic defaults, so a clone without `personal.nix` still evaluates. Because the file is untracked, `nix run .#rebuild` and `nix run .#check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`; a flake in a git repo cannot see untracked files any other way.
 
-The model files are generated from it at activation, so the model really is declared once: `~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins are rendered, not linked. Changing the model is an edit to `personal.nix` plus `./rebuild.sh`.
+The model files are generated from it at activation, so the model really is declared once: `~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins are rendered, not linked. Changing the model is an edit to `personal.nix` plus `nix run .#rebuild`.
 
 ### The order of operations
 
@@ -124,11 +124,11 @@ The order matters. `personal.nix` has to name your firstmate fork before the fir
 
 ```mermaid
 flowchart TD
-    A["1. Clone this repo to ~/github/agentic-dev-env<br/>and set personal.nix"] --> C["2. Run ./rebuild.sh<br/>(--mini on the mini)"]
+    A["1. Clone this repo to ~/github/agentic-dev-env<br/>and set personal.nix"] --> C["2. Run nix run .#rebuild<br/>(-- --mini on the mini)"]
     C --> D0{"Running as the account<br/>to configure, not root?"}
     D0 -- "no" --> D0N["Stop and name both accounts"]
     D0 -- "yes" --> D{"Xcode command line<br/>tools installed?"}
-    D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run ./rebuild.sh when it finishes"]
+    D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run nix run .#rebuild when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
     E --> F["3. Open a new terminal"]
@@ -154,10 +154,21 @@ cp personal.nix.example personal.nix   # then edit: model, provider, key secret,
 ### Step 2: rebuild
 
 ```bash
-./rebuild.sh             # primary by default; --mini on the headless Mac mini
+nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#rebuild -- --mini
 ```
 
-`rebuild.sh` is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `./rebuild.sh` is right on the Mac you sit at; on the mini, pass `--mini`. It installs Determinate Nix when the machine has none, then clones [firstmate](https://github.com/kunchenguid/firstmate) from `personal.nix`'s `firstmate.fork` to `~/firstmate` over HTTPS, adds upstream as a second remote and pins the clone to `home/firstmate/expected-commit`. Only then does it build and activate, so a fresh machine never needs a manual clone first. After that first clone the tree is firstmate's own: `/updatefirstmate` is what moves it. See [How a rebuild works](#how-a-rebuild-works) for the rest. When it finishes, **open a new terminal**.
+Every command a person runs here is a flake app. An app needs nix and nothing else, so a fresh machine installs no second tool to be able to run one, and no README command can drift from the script behind it: each app is a two-line wrapper around the script that already owns the behaviour.
+
+| Run                                         | To                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| `nix run .#rebuild`                         | build and activate this machine; `nix run .#rebuild -- --mini` on the mini    |
+| `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode |
+| `nix run .#update-pins -- <tool> [version]` | the only writer of the crew tool pins                                         |
+| `nix run .#verify-mini`                     | the mini's health check: one PASS or FAIL line per service                    |
+
+Run one from anywhere inside the clone, and put its own arguments after `--`, which is how `nix run` separates its flags from the app's. A Mac with no nix yet is the one exception, because there is nothing to evaluate a flake with: the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and takes over from there.
+
+The rebuild is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `nix run .#rebuild` is right on the Mac you sit at; on the mini, pass `--mini` after `--`. It installs Determinate Nix when the machine has none, then clones [firstmate](https://github.com/kunchenguid/firstmate) from `personal.nix`'s `firstmate.fork` to `~/firstmate` over HTTPS, adds upstream as a second remote and pins the clone to `home/firstmate/expected-commit`. Only then does it build and activate, so a fresh machine never needs a manual clone first. After that first clone the tree is firstmate's own: `/updatefirstmate` is what moves it. See [How a rebuild works](#how-a-rebuild-works) for the rest. When it finishes, **open a new terminal**.
 
 ### Step 3: install the companion CLIs (manual, once)
 
@@ -231,7 +242,7 @@ The first launch reports anything still missing as `MISSING:` and asks before in
 ### Setup checklist
 
 - [ ] `personal.nix` created from the example, with `firstmate.fork` set
-- [ ] `./rebuild.sh` completed (Nix installed, firstmate cloned) and a new terminal opened
+- [ ] `nix run .#rebuild` completed, or `./rebuild.sh` on a Mac that had no nix (Nix installed, firstmate cloned), and a new terminal opened
 - [ ] companion CLIs installed
 - [ ] Automic Vault running, `av` installed
 - [ ] `MODEL_API_KEY` saved and the launcher allowed
@@ -241,13 +252,13 @@ The first launch reports anything still missing as `MISSING:` and asks before in
 
 ## How a rebuild works
 
-`./rebuild.sh` (or `--mini`) builds as **you** and activates as **root**. Building as the user keeps the (impure) flake evaluation tied to whoever runs it. Only the final activation needs root, so you see exactly one `sudo` prompt. The reasoning is in [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md).
+`nix run .#rebuild` (`-- --mini` on the mini) builds as **you** and activates as **root**. Building as the user keeps the (impure) flake evaluation tied to whoever runs it. Only the final activation needs root, so you see exactly one `sudo` prompt. The reasoning is in [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md).
 
-With no flag the host defaults to `primary`, so a bare `./rebuild.sh` works on the Mac you sit at. The mini has to ask for itself with `--mini`, because the default would build the wrong machine there. A flag that disagrees with `AGENTIC_DEV_ENV_HOST` is an error rather than a silent override.
+With no flag the host defaults to `primary`, so a bare `nix run .#rebuild` works on the Mac you sit at. The mini has to ask for itself with `-- --mini`, because the default would build the wrong machine there. A flag that disagrees with `AGENTIC_DEV_ENV_HOST` is an error rather than a silent override.
 
 ```mermaid
 flowchart TD
-    S(["./rebuild.sh<br/>primary by default"]) --> ID{"Running as the account<br/>to configure, not root?"}
+    S(["nix run .#rebuild<br/>primary by default"]) --> ID{"Running as the account<br/>to configure, not root?"}
     ID -- "no" --> IDN["Stop and name both accounts"]
     ID -- "yes" --> X{"Xcode CLT<br/>present?"}
     X -- "no" --> XI["Start installer, then stop.<br/>Re-run when done"]
@@ -296,15 +307,15 @@ flowchart LR
     V -- "copied once if missing" --> L3
 
     L1 -. "edit in the repo: instant" .-> L1
-    L2 -. "edit home.nix, then ./rebuild.sh" .-> L2
+    L2 -. "edit home.nix, then nix run .#rebuild" .-> L2
     L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
 ```
 
-| Mode          | Used for                                                                   | To change it                                                                               |
-| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild.**                                                 |
-| **Generated** | `~/.config/git/config`                                                     | Edit `home.nix`, then `./rebuild.sh` (or `--mini`)                                         |
-| **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `./rebuild.sh` to restore defaults |
+| Mode          | Used for                                                                   | To change it                                                                                    |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild.**                                                      |
+| **Generated** | `~/.config/git/config`                                                     | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                             |
+| **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
 
 VS Code is the odd one out because its atomic saves cannot write through a link into the read-only Nix store. See [ADR-0008](docs/adr/0008-vscode-owns-its-settings.md).
 
@@ -378,13 +389,13 @@ flowchart LR
 ```
 
 - `personal.nix` is the single source. `nix/personal.nix` merges it over generic defaults and hands it to every module as `personal`.
-- `~/.pi/agent/settings.json` is generated from it and owns the model every agent starts on: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try another model, edit `personal.nix` and run `./rebuild.sh`. The file is generated rather than linked because pi writes `lastChangelogVersion` into it, so a hand edit would be overwritten anyway.
+- `~/.pi/agent/settings.json` is generated from it and owns the model every agent starts on: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try another model, edit `personal.nix` and run `nix run .#rebuild`. The file is generated rather than linked because pi writes `lastChangelogVersion` into it, so a hand edit would be overwritten anyway.
 - `~/firstmate/config/crew-dispatch.json` is generated too. It declares one profile and deliberately omits the model, so crewmates inherit the `settings.json` default. With `shared_quota: true`, the `quota-array-dispatch` skill resolves the declared profile in order and makes no quota call, since there is one provider and one budget.
-- `supervision-branch-model` and `-effort` pin the supervision branch to the `model.supervision` values at `low` effort, while the captain keeps `high`. Routine triage is cheap, and anything captain-worthy still reaches the main conversation. A pin applies when the next `mate` session opens. `/supervision-model` rewrites these files in place, so run `./rebuild.sh` afterwards to put the declarative pins back.
+- `supervision-branch-model` and `-effort` pin the supervision branch to the `model.supervision` values at `low` effort, while the captain keeps `high`. Routine triage is cheap, and anything captain-worthy still reaches the main conversation. A pin applies when the next `mate` session opens. `/supervision-model` rewrites these files in place, so run `nix run .#rebuild` afterwards to put the declarative pins back.
 
 ### What a rebuild automates and what it does not
 
-| Automated by `./rebuild.sh`                                                                                      | Manual, once                         |
+| Automated by `nix run .#rebuild`                                                                                 | Manual, once                         |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Determinate Nix, then the firstmate clone from `personal.nix`'s fork, pinned to `home/firstmate/expected-commit` | Install the companion CLIs           |
 | `pi` from the flake input                                                                                        | Store the key and allow the launcher |
@@ -477,33 +488,35 @@ flowchart TD
 ```
 
 ```bash
-.githooks/check --staged   # changed files, what the hook runs (the default)
-.githooks/check --all      # every tracked file, identity tests and a flake evaluation
+nix run .#check              # every tracked file, identity tests and a flake evaluation
+nix run .#check -- --staged  # changed files, what the hook runs
 ```
 
 - `--staged` leaves unstaged hunks in a partially staged file out of the commit.
 - `--all` also runs the identity guard tests, checks that every doc link and repo path resolves, and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
-- CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `./rebuild.sh` has installed anything.
-- `rebuild.sh` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
+- CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `nix run .#rebuild` has installed anything.
+- `nix run .#rebuild` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
 
 ## Day to day cheat sheet
 
-| I want to...                                                     | Do this                                                                                                                                                  |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apply a change to `home.nix`, `configuration.nix` or `flake.nix` | `./rebuild.sh` (or `--mini`)                                                                                                                             |
-| Change wezterm, neovim, herdr, pi or skill configs               | Edit the file under `home/`. No rebuild                                                                                                                  |
-| Change the default model                                         | Edit `personal.nix`, then `./rebuild.sh`                                                                                                                 |
-| Change VS Code settings                                          | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `./rebuild.sh`                                      |
-| Change git config                                                | Edit `home.nix`, then `./rebuild.sh` (or `--mini`)                                                                                                       |
-| Update pi                                                        | `nix flake update pi`, then `./rebuild.sh` (or `--mini`). **Do not** run `pi update pi`: the installed copy lives in the read-only store                 |
-| Update the Automic Vault tap                                     | `nix flake update automic-vault-tap`, `./rebuild.sh`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                  |
-| Add a skill for every machine                                    | Add a directory under `home/.agents/skills`. No `home.nix` change                                                                                        |
-| Add a skill for one machine only                                 | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `home.nix` change                                                  |
-| Add a new config file                                            | Add a `$HOME`-relative target and repo path to the link table in `home.nix` via `config.lib.file.mkOutOfStoreSymlink`, then `./rebuild.sh` (or `--mini`) |
-| Add a Homebrew app                                               | Add it to `configuration.nix`, then `./rebuild.sh` (or `--mini`)                                                                                         |
-| Remove a Homebrew app                                            | Remove it from `configuration.nix`, **and** `brew uninstall --cask <name>` (Homebrew is additive)                                                        |
-| Store or rotate a secret                                         | `av save NAME`                                                                                                                                           |
-| Run the checks by hand                                           | `.githooks/check --all`                                                                                                                                  |
+| I want to...                                                     | Do this                                                                                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apply a change to `home.nix`, `configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                             |
+| Change wezterm, neovim, herdr, pi or skill configs               | Edit the file under `home/`. No rebuild                                                                                                                                   |
+| Change the default model                                         | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                             |
+| Change VS Code settings                                          | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                  |
+| Change git config                                                | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                       |
+| Update pi                                                        | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini). **Do not** run `pi update pi`: the installed copy lives in the read-only store                 |
+| Update the Automic Vault tap                                     | `nix flake update automic-vault-tap`, `nix run .#rebuild`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                              |
+| Add a skill for every machine                                    | Add a directory under `home/.agents/skills`. No `home.nix` change                                                                                                         |
+| Add a skill for one machine only                                 | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `home.nix` change                                                                   |
+| Add a new config file                                            | Add a `$HOME`-relative target and repo path to the link table in `home.nix` via `config.lib.file.mkOutOfStoreSymlink`, then `nix run .#rebuild` (`-- --mini` on the mini) |
+| Add a Homebrew app                                               | Add it to `configuration.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                         |
+| Remove a Homebrew app                                            | Remove it from `configuration.nix`, **and** `brew uninstall --cask <name>` (Homebrew is additive)                                                                         |
+| Store or rotate a secret                                         | `av save NAME`                                                                                                                                                            |
+| Run the checks by hand                                           | `nix run .#check`                                                                                                                                                         |
+| Bump a crew tool                                                 | `nix run .#update-pins -- gh-axi 0.1.52`                                                                                                                                  |
+| Check the mini                                                   | `nix run .#verify-mini`                                                                                                                                                   |
 
 ## Repository layout
 
@@ -517,7 +530,7 @@ flowchart TD
     ROOT --> QA["Quality"]
     ROOT --> DOCS["Docs"]
 
-    ENTRY --> RBS["rebuild.sh"]
+    ENTRY --> RBS["rebuild.sh<br/>run through nix run .#rebuild"]
 
     NIX --> ID["identity.nix<br/>user, home, host from env"]
     NIX --> FLK["flake.nix + flake.lock<br/>pinned inputs"]
@@ -547,15 +560,16 @@ configuration.nix     system: macOS defaults, fonts, homebrew taps/brews/casks
 tailscale.nix         system: the Tailscale daemon
 crew-targets.nix      the crew.targets option: where the crew stack runs on a machine
 crew-sandbox.nix      the proxy and broker services, gated on crew.targets
-nix/guest-fleet.nix   the `vm` target: the guest's firstmate clone, herdr and alias
+modules/guest/        the `vm` target: the guest's firstmate clone, herdr and alias
 home.nix              user: packages, zsh, starship, link table, rendered VS Code settings
 home/                 the config files (wezterm, nvim, herdr, vscode, .pi, .agents/skills, AGENTS.md)
 docs/adr/             one record per decision that is not obvious from the code
 GLOSSARY.md           shared terms
-rebuild.sh            the only entry point: fresh machine, or re-apply changes (primary by default)
-.githooks/check       formatter and lint module (--staged, --all)
+rebuild.sh            what nix run .#rebuild runs: fresh machine, or re-apply changes
+scripts/lib/rebuild-lib.sh  the rules that script applies: host, checkout, personal, firstmate
+.githooks/check       what nix run .#check runs: formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
-tests/                identity guard checks run by check --all
+tests/                rebuild and identity guard checks run by check --all
 scripts/check-docs.sh doc links and repo paths resolve; run by check --all
 .github/workflows/    CI that runs check --all on macOS
 .stylua.toml          Lua formatting style shared with the StyLua extension
@@ -567,11 +581,11 @@ selene.toml           Lua lint rules (.selene/vim.yml defines Neovim globals)
 
 Most of this needs no changes, because the identity is dynamic.
 
-- **Another user, home or host.** Run `./rebuild.sh` as the account it should configure. `AGENTIC_DEV_ENV_USER` and `AGENTIC_DEV_ENV_HOME` may only name that same account and home; a different value is refused. `AGENTIC_DEV_ENV_HOST` names the `darwinConfigurations` attribute, not the machine hostname, and must agree with the `--primary`/`--mini` flag.
+- **Another user, home or host.** Run `nix run .#rebuild` as the account it should configure. `AGENTIC_DEV_ENV_USER` and `AGENTIC_DEV_ENV_HOME` may only name that same account and home; a different value is refused. `AGENTIC_DEV_ENV_HOST` names the `darwinConfigurations` attribute, not the machine hostname, and must agree with the `--primary`/`--mini` flag.
 - **Another config file.** See the [cheat sheet](#day-to-day-cheat-sheet). A file whose content Nix generates is rendered or seeded instead of linked, depending on whether the application itself writes it.
 - **Homebrew is additive.** With `homebrew.onActivation.cleanup = "none"`, `brews` and `casks` are installed, an installed one is left at the version it has, and everything else on the machine is left alone. The price: deleting an entry here does not uninstall it. Run `brew uninstall --cask <name>` (or `brew zap <name>`). See [ADR-0006](docs/adr/0006-homebrew-is-additive.md).
 - **The Automic Vault tap.** The cask is not in homebrew-cask, so its tap is a flake input (`automic-vault-tap`, `flake = false`) owned by `nix-homebrew.taps` as an immutable store symlink; `homebrew.taps` does not declare it. Activation never upgrades an installed app, and the cask carries `auto_updates true`, so after a tap bump you run one command by hand: `brew upgrade --cask automic-vault/isotopes/automic-vault`, or `brew reinstall --cask automic-vault/isotopes/automic-vault` to force the tap's version. The cask entry must stay fully qualified and `trusted`. See [ADR-0015](docs/adr/0015-homebrew-taps-are-immutable.md).
-- **A different model or provider.** Edit `personal.nix` (the model, provider and supervision pin all live there), then `./rebuild.sh`. The model files are generated, so a hand edit to `~/.pi/agent/settings.json` is replaced on the next activation.
+- **A different model or provider.** Edit `personal.nix` (the model, provider and supervision pin all live there), then `nix run .#rebuild`. The model files are generated, so a hand edit to `~/.pi/agent/settings.json` is replaced on the next activation.
 
 ## Troubleshooting
 
@@ -580,18 +594,18 @@ Most of this needs no changes, because the identity is dynamic.
 | `approval service is not running` from any `av` command        | The Automic Vault menu bar app is not running                      | `open -a "Automic Vault"` and leave it running                                                           |
 | `av` asks for Approval on every `mate` launch                  | The terminal has not been granted access to the key                | In the app: `MODEL_API_KEY`, then **Allow Launcher**, then WezTerm                                       |
 | **Install av CLI** refuses to install                          | `/usr/local/bin` is owned by your user                             | `sudo chown root:wheel /usr/local/bin`, then click Install again                                         |
-| `rebuild.sh` stops saying `~/firstmate` is not a git checkout  | Something real, not an activation stub, lives in `~/firstmate`     | Move that directory aside, then re-run `./rebuild.sh`                                                    |
-| `rebuild.sh` says nix is not usable                            | `$NIX` exists but cannot evaluate, so `personal.nix` is unreadable | Fix the Nix install, then re-run `./rebuild.sh`                                                          |
-| `rebuild.sh` stops right after starting an installer           | Xcode command line tools were missing                              | Wait for the installer, then re-run `./rebuild.sh`                                                       |
-| `rebuild.sh` built the wrong machine                           | No flag was given, so it defaulted to `primary`                    | Pass `--mini` on the mini                                                                                |
-| `rebuild.sh` says the flag conflicts with the env var          | `AGENTIC_DEV_ENV_HOST` disagrees with the flag                     | Drop one of them, or make them agree                                                                     |
-| `rebuild.sh` refuses to link `~/.agentic-dev-env`              | `~/.agentic-dev-env` is already a real directory                   | Move or remove that directory, then re-run                                                               |
+| the rebuild stops saying `~/firstmate` is not a git checkout   | Something real, not an activation stub, lives in `~/firstmate`     | Move that directory aside, then re-run `nix run .#rebuild`                                               |
+| the rebuild says nix is not usable                             | `$NIX` exists but cannot evaluate, so `personal.nix` is unreadable | Fix the Nix install, then re-run `nix run .#rebuild`                                                     |
+| the rebuild stops right after starting an installer            | Xcode command line tools were missing                              | Wait for the installer, then re-run `nix run .#rebuild`                                                  |
+| the rebuild built the wrong machine                            | No flag was given, so it defaulted to `primary`                    | Pass `nix run .#rebuild -- --mini` on the mini                                                           |
+| the rebuild says the flag conflicts with the env var           | `AGENTIC_DEV_ENV_HOST` disagrees with the flag                     | Drop one of them, or make them agree                                                                     |
+| the rebuild refuses to link `~/.agentic-dev-env`               | `~/.agentic-dev-env` is already a real directory                   | Move or remove that directory, then re-run                                                               |
 | A config file became `<path>.hm-bak`                           | A plain file was in the way of a managed link                      | Expected. Diff it against the new link, keep what you need, delete the backup                            |
 | `mate` prints `MISSING:` lines                                 | A companion CLI is not installed                                   | Install it as in [Step 3](#step-3-install-the-companion-clis-manual-once), or approve what `mate` offers |
 | `mate` cannot clone or open PRs                                | `gh` is not hardened or healthy                                    | `av harden gh`, then `av doctor gh`                                                                      |
 | A crewmate pane exits immediately                              | `av` failed, and the wrapper stops instead of running signed out   | Check the vault app is running and the launcher is allowed                                               |
-| VS Code settings changes from the repo are ignored             | VS Code owns its real settings file after the first seed           | Delete the real file and run `./rebuild.sh` (or `--mini`)                                                |
-| `pi update pi` fails                                           | The installed copy is in the read-only store                       | `nix flake update pi`, then `./rebuild.sh` (or `--mini`)                                                 |
+| VS Code settings changes from the repo are ignored             | VS Code owns its real settings file after the first seed           | Delete the real file and run `nix run .#rebuild` (`-- --mini` on the mini)                               |
+| `pi update pi` fails                                           | The installed copy is in the read-only store                       | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini)                                |
 | An app you removed from `configuration.nix` is still installed | Homebrew is additive                                               | `brew uninstall --cask <name>`                                                                           |
 
 ## Security scan findings

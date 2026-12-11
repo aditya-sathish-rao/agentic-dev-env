@@ -1,5 +1,6 @@
 {
   config,
+  crewTargets,
   lib,
   pkgs,
   identity,
@@ -13,10 +14,16 @@ let
   # rebuild.sh links the clone here, so the repo can be cloned anywhere.
   agenticDevEnv = "${config.home.homeDirectory}/.agentic-dev-env";
 
+  # The crew runs in this account only where the machine names the `host` target.
+  # A machine that names no target at all - a plain workstation - gets none of the
+  # crew's own wiring, the same way crew-sandbox.nix withholds the system services.
+  # The `vm` guest is a separate home configuration under nix/, not this file.
+  runsHost = builtins.elem "host" crewTargets;
+
   # The crew's CLIs, pinned in nix/crew-tools. A separate seam from tools.nix so
   # the CI dev shell does not carry a second Node runtime, and named here so the
   # launchd agent below can point at one binary in the store.
-  crewTools = import ./crew-tools.nix { inherit pkgs; };
+  crewTools = import ../../crew-tools.nix { inherit pkgs; };
 
   # The model files are generated from personal.nix rather than linked, so the
   # provider, model and effort are declared in exactly one place. pi writes
@@ -70,7 +77,7 @@ let
   skillNamesByDir = map (
     dir:
     let
-      entries = builtins.readDir (./. + "/${dir}");
+      entries = builtins.readDir (../.. + "/${dir}");
     in
     builtins.filter (name: entries.${name} == "directory") (builtins.attrNames entries)
   ) skillDirs;
@@ -117,6 +124,8 @@ let
     # model lives in one file; AGENTS.md is the same global instructions file, read
     # here by pi.
     ".pi/agent/AGENTS.md" = "home/AGENTS.md";
+  }
+  // lib.optionalAttrs runsHost {
     # firstmate stays a manual clone at ~/firstmate (it updates itself); only its
     # local, gitignored dispatch config and supervision pins come from here, and
     # all three are generated from personal.nix so the model is declared once.
@@ -129,7 +138,7 @@ let
 
   # mkOutOfStoreSymlink never checks that its target exists, so a typo in the table
   # above would activate a dangling link and the config would silently be absent.
-  missingSources = builtins.filter (target: !builtins.pathExists (./. + "/${symlinks.${target}}")) (
+  missingSources = builtins.filter (target: !builtins.pathExists (../.. + "/${symlinks.${target}}")) (
     builtins.attrNames symlinks
   );
 in
@@ -160,7 +169,7 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
         nerd-fonts.hack
       ]
       # formatters and linters the checks shell out to, defined once in tools.nix
-      ++ (import ./tools.nix { inherit pkgs; })
+      ++ (import ../../tools.nix { inherit pkgs; })
       # The crew's CLIs and the single Node runtime they are wrapped with, so no
       # tool here floats on an npm global or a curl | sh installer.
       ++ builtins.attrValues crewTools
@@ -216,38 +225,40 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
   # re-bootstraps an agent whose plist changed, so a bump restarts the daemon on
   # the new binary. The attribute name has to equal Label: home-manager boots the
   # agent out by plist filename.
-  launchd.agents."com.kunchenguid.no-mistakes.daemon" = {
-    enable = true;
-    config = {
-      Label = "com.kunchenguid.no-mistakes.daemon";
-      ProgramArguments = [
-        "${crewTools.no-mistakes}/bin/no-mistakes"
-        "daemon"
-        "run"
-        "--root"
-        "${config.home.homeDirectory}/.no-mistakes"
-      ];
-      WorkingDirectory = "${config.home.homeDirectory}/.no-mistakes";
-      # launchd hands an agent a bare PATH. The daemon shells out to git, gh and
-      # pi, and pi's wrapper lives in ~/.local/bin.
-      EnvironmentVariables = {
-        HOME = config.home.homeDirectory;
-        PATH = lib.concatStringsSep ":" [
-          "${config.home.homeDirectory}/.local/bin"
-          "${config.home.profileDirectory}/bin"
-          "/opt/homebrew/bin"
-          "/opt/homebrew/sbin"
-          "/usr/local/bin"
-          "/usr/bin"
-          "/bin"
-          "/usr/sbin"
-          "/sbin"
+  launchd.agents = lib.optionalAttrs runsHost {
+    "com.kunchenguid.no-mistakes.daemon" = {
+      enable = true;
+      config = {
+        Label = "com.kunchenguid.no-mistakes.daemon";
+        ProgramArguments = [
+          "${crewTools.no-mistakes}/bin/no-mistakes"
+          "daemon"
+          "run"
+          "--root"
+          "${config.home.homeDirectory}/.no-mistakes"
         ];
+        WorkingDirectory = "${config.home.homeDirectory}/.no-mistakes";
+        # launchd hands an agent a bare PATH. The daemon shells out to git, gh and
+        # pi, and pi's wrapper lives in ~/.local/bin.
+        EnvironmentVariables = {
+          HOME = config.home.homeDirectory;
+          PATH = lib.concatStringsSep ":" [
+            "${config.home.homeDirectory}/.local/bin"
+            "${config.home.profileDirectory}/bin"
+            "/opt/homebrew/bin"
+            "/opt/homebrew/sbin"
+            "/usr/local/bin"
+            "/usr/bin"
+            "/bin"
+            "/usr/sbin"
+            "/sbin"
+          ];
+        };
+        StandardOutPath = "${config.home.homeDirectory}/.no-mistakes/logs/daemon-launchd.log";
+        StandardErrorPath = "${config.home.homeDirectory}/.no-mistakes/logs/daemon-launchd.log";
+        RunAtLoad = true;
+        KeepAlive = true;
       };
-      StandardOutPath = "${config.home.homeDirectory}/.no-mistakes/logs/daemon-launchd.log";
-      StandardErrorPath = "${config.home.homeDirectory}/.no-mistakes/logs/daemon-launchd.log";
-      RunAtLoad = true;
-      KeepAlive = true;
     };
   };
 
@@ -270,6 +281,8 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
         push = "git push";
         pull = "git pull";
         m = "git switch main";
+      }
+      // lib.optionalAttrs runsHost {
         # The first mate: pi in ~/firstmate, spawning crewmates into herdr. The model
         # is not named here on purpose: pi reads it from ~/.pi/agent/settings.json,
         # which is generated from personal.nix, so swapping the model is one edit

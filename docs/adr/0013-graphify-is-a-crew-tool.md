@@ -51,7 +51,7 @@ graphify`. A `withPackages` environment carries a `PYTHONPATH` that survives the
   always-loaded layer every harness reads, so it reaches a harness with no skill support.
 - The graph is read-only for every agent. The only writer is a human on the main branch, after a
   merge. This is the same class of rule as firstmate's "never write a project".
-- `nix/guest-fleet.nix` links the skill into the guest, which does not link
+- `modules/guest/guest-fleet.nix` links the skill into the guest, which does not link
   `home/.agents/skills` as a whole. The binary arrives through the existing `extraPackages`.
 
 ## Consequences

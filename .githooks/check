@@ -227,6 +227,12 @@ if [[ "$mode" == all ]]; then
   # malformed name is refused before it can be expanded.
   "$root/tests/pi-key-name.test.sh"
 
+  # The rebuild's last refusals stand between a checkout and root-owned
+  # activation, so prove each rule here, before any configuration is evaluated.
+  # The rules run from scripts/lib/rebuild-lib.sh against scratch repositories
+  # and a stubbed nix: no build, no root, no network.
+  "$root/tests/rebuild.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
     # shellcheck source=/dev/null
     source "$root/identity-guard.sh"

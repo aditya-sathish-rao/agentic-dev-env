@@ -31,7 +31,7 @@ written from `home.nix`. The model files (`~/.pi/agent/settings.json`,
 `personal.nix` for the same reason: the model is declared once. VS Code's `settings.json`
 goes the other way: it is seeded once from `home/.config/vscode/settings.json` as a real file
 and then owned by VS Code, because its atomic saves cannot write through a link into the
-read-only store. Delete the file and run `./rebuild.sh` to restore the defaults. See
+read-only store. Delete the file and run `nix run .#rebuild` to restore the defaults. See
 [ADR-0008](adr/0008-vscode-owns-its-settings.md).
 
 ### Your personal values: `personal.nix`
@@ -39,16 +39,38 @@ read-only store. Delete the file and run `./rebuild.sh` to restore the defaults.
 Everything personal about this machine lives in one gitignored file at the repo root:
 `personal.nix`. Copy `personal.nix.example` and edit it. It holds the model and provider every
 agent starts on, the thinking levels, the supervision pin, the _name_ of the vault secret
-holding the model key, the upstream the host proxy forwards to, the GitHub App id, and the
+holding the model key, the upstream the host proxy forwards to, the GitHub App id, the
+installation id and the repository allowlist the token broker mints against, and the
 firstmate fork. A secret's name goes there; its value goes in Automic Vault.
 
 `nix/personal.nix` is the tracked loader. It merges your file over generic defaults, so a
 clone without `personal.nix` still evaluates, and it hands the result to every module as
 `personal`. Because the file is untracked, a flake in a git repo cannot see it as a tracked
-file; `rebuild.sh` and `.githooks/check` export its absolute path as
+file; `nix run .#rebuild` and `nix run .#check` export its absolute path as
 `AGENTIC_DEV_ENV_PERSONAL`, and the loader imports it from there.
 
 Terms used below are defined in [GLOSSARY.md](../GLOSSARY.md).
+
+## Commands
+
+Everything a person runs here is a flake app. An app needs nix and nothing else, so a fresh
+machine installs no second tool to be able to run one, and the command cannot drift from the
+script behind it: each app is a two-line wrapper that runs the script that already owns the
+behaviour.
+
+| Run                                         | What it runs                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `nix run .#rebuild`                         | `rebuild.sh`: provision or re-apply this machine; `nix run .#rebuild -- --mini` on the mini                                     |
+| `nix run .#check`                           | the whole repo gate: every tracked file, the identity and doc checks, and a flake evaluation; `-- --staged` for the hook's mode |
+| `nix run .#update-pins -- <tool> [version]` | `./nix/crew-tools/update.sh`, the only writer of `nix/crew-tools/pins.nix`                                                      |
+| `nix run .#verify-mini`                     | the mini's health check: one PASS or FAIL line per service, naming the one that is down                                         |
+
+Run one from anywhere inside the clone. Its own arguments go after `--`, which is how `nix run`
+separates its flags from the app's.
+
+The one exception is a Mac with no nix at all, where there is nothing to evaluate a flake with:
+the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and
+takes over from there.
 
 ## Setup from scratch
 
@@ -60,12 +82,12 @@ the defaults do not fit.
 ```sh
 git clone https://github.com/aditya-sathish-rao/agentic-dev-env.git ~/github/agentic-dev-env
 cd ~/github/agentic-dev-env
-./rebuild.sh             # primary by default; --mini on the headless Mac mini
+nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#rebuild -- --mini
 ```
 
-`rebuild.sh` is the only entry point, and it is idempotent. With no flag it builds `primary`,
-so a bare `./rebuild.sh` is right on the Mac you sit at; the mini passes `--mini`. On a fresh machine and on an
-existing one it does, in order:
+The rebuild is the only entry point, and it is idempotent. With no flag it builds `primary`,
+so a bare `nix run .#rebuild` is right on the Mac you sit at; the mini passes `-- --mini`. On
+a fresh machine and on an existing one it does, in order:
 
 1. Refuses to configure root, an account other than the one running it, or a home that is
    not that account's real home.
@@ -94,25 +116,25 @@ is moved to `<path>.hm-bak` instead of aborting every link.
 
 After it finishes, open a new terminal. The Automic Vault steps below are the part that
 cannot be automated, and the crew adds one more in [Crew](#crew): store its key. Everything
-else the crew needs, firstmate's checkout included, is installed by `./rebuild.sh` itself.
+else the crew needs, firstmate's checkout included, is installed by `nix run .#rebuild` itself.
 
 ## Day to day
 
 ```sh
-./rebuild.sh             # apply config changes (--mini on the mini)
+nix run .#rebuild             # apply config changes (-- --mini on the mini)
 ```
 
 Most edits need no rebuild at all, because config files are linked into the repo. Generated
-files are the exception: a VS Code settings change needs `./rebuild.sh`, and
+files are the exception: a VS Code settings change needs `nix run .#rebuild`, and
 `~/.config/git/config` is edited in `home.nix`.
 
 The agent harness moves with the flake, so a pi release is `nix flake update pi` and then
-`./rebuild.sh`. Do not run `pi update pi`: the installed copy lives in the store and cannot
+`nix run .#rebuild`. Do not run `pi update pi`: the installed copy lives in the store and cannot
 update itself.
 
 ## Manual steps
 
-These are the steps Automic Vault only lets a human do, once per Mac, after `./rebuild.sh`.
+These are the steps Automic Vault only lets a human do, once per Mac, after `nix run .#rebuild`.
 They are not automated.
 
 1. **Start the app.** Homebrew installs the bundle but nothing launches it, and every `av`
@@ -178,7 +200,7 @@ request into parallel tasks and spawns one crewmate per task into its own herdr 
 worktree. Everything runs the same harness, pi, on one configured model.
 
 ```sh
-./rebuild.sh   # clones firstmate at the recorded commit, installs the crew's tools
+nix run .#rebuild   # clones firstmate at the recorded commit, installs the crew's tools
 mate
 ```
 
@@ -188,10 +210,11 @@ What is declared here, and where:
   harness here. Its package ships its own Node runtime and model catalog, so no global npm
   install is involved and the harness version moves only when the lock does.
 - `personal.nix` is the single source for the model, provider, key secret, proxy upstream,
-  GitHub App id and firstmate fork. `nix/personal.nix` merges it over generic defaults.
+  GitHub App id, the broker's installation id and repository allowlist, and firstmate fork.
+  `nix/personal.nix` merges it over generic defaults.
 - `~/.pi/agent/settings.json` is generated from `personal.nix` and owns the model every agent
   starts on: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try a different
-  model, edit `personal.nix` and run `./rebuild.sh`. It is generated rather than linked
+  model, edit `personal.nix` and run `nix run .#rebuild`. It is generated rather than linked
   because pi writes `lastChangelogVersion` into it.
 - `~/firstmate/config/crew-dispatch.json` is generated too. It declares one profile,
   `{ "harness": "pi", "provider": "<provider>" }`, and deliberately omits the model, so
@@ -205,7 +228,7 @@ What is declared here, and where:
   reaches main, which keeps the full effort. Fleet polling never reaches a model at all: the
   bash watcher blocks on herdr's event stream, absorbs benign wakes itself, and wakes the
   branch only for a real transition or decision. A pin applies when the next `mate` session
-  opens; `/supervision-model` rewrites these files in place, so run `./rebuild.sh` after
+  opens; `/supervision-model` rewrites these files in place, so run `nix run .#rebuild` after
   using it to put the declarative pins back.
 - `mate` selects the herdr backend for the launch and injects the `model.keySecret` secret
   into the first mate only. Crewmate panes come from a herdr server that never saw the key,
@@ -220,7 +243,7 @@ What is declared here, and where:
 
 ### What a rebuild automates, and what stays manual
 
-`./rebuild.sh` automates the harness, the crew's tools and the wiring:
+`nix run .#rebuild` automates the harness, the crew's tools and the wiring:
 
 - **firstmate**, cloned over HTTPS at the commit recorded in
   [home/firstmate/expected-commit](../home/firstmate/expected-commit) _before_ anything links
@@ -242,7 +265,7 @@ because it came from nix and activation replaces the profile.
 Nothing installs a crew tool with `npm install -g` or `curl | sh` any more. The versions live
 in one data file, [nix/crew-tools/pins.nix](../nix/crew-tools/pins.nix), and the binaries come
 from the Nix store. `~/firstmate/bin/fm-bootstrap.sh` still lists missing tools as `MISSING:`,
-but that is upstream text: if it ever fires, the fix is `./rebuild.sh`, not the npm or curl
+but that is upstream text: if it ever fires, the fix is `nix run .#rebuild`, not the npm or curl
 command it suggests.
 
 firstmate itself is the one tree this repo does not own outright. It updates itself with
@@ -253,7 +276,7 @@ diff, merge it into the fork, then update `home/firstmate/expected-commit`.
 
 A new machine needs these steps, in this order:
 
-1. **`./rebuild.sh`** - pi, herdr, firstmate, the crew's pinned tools, Node, the daemon, the
+1. **`nix run .#rebuild`** - pi, herdr, firstmate, the crew's pinned tools, Node, the daemon, the
    links, `~/.local/bin` on `PATH`, `mate`.
 2. **Store the key and allow the launcher** (below). `mate` injects it into the first mate,
    and the pi wrapper into each crewmate.
@@ -267,14 +290,14 @@ A new machine needs these steps, in this order:
 Do not edit `pins.nix` by hand. Run the one writer:
 
 ```sh
-./nix/crew-tools/update.sh gh-axi 0.1.52   # or with no version, the latest that passes
+nix run .#update-pins -- gh-axi 0.1.52   # or with no version, the latest that passes
 ```
 
 It refuses a version published less than 14 days ago, cross-checks the release assets against
 the publisher's own `checksums.txt` where one exists, audits the npm signatures for the lock it
 generates, prints the lock diff, and refetches both hashes. A python tool pinned from its GitHub
 tag has no `checksums.txt`; its tag is checked against the PyPI index instead. Review the diff,
-then `./.githooks/check --all` and `./rebuild.sh`.
+then `nix run .#check` and `nix run .#rebuild`.
 
 The pins this machine runs: gh-axi 0.1.51, chrome-devtools-axi 0.1.46, tasks-axi 0.2.6,
 quota-axi 0.1.69, lavish-axi 0.1.97, chrome-devtools-mcp 1.13.0, treehouse 3.1.8,
@@ -400,7 +423,7 @@ What the definition and the two host services guarantee, and what each gate re-p
   real key.
 
   Both halves come from `personal.nix`: `crew-sandbox.nix` passes `model.upstream` and
-  `model.keySecret` to the host services, and `nix/guest-pi.nix` renders the guest's
+  `model.keySecret` to the host services, and `modules/guest/guest-pi.nix` renders the guest's
   `models.json` and `settings.json` from `model.provider`, `model.name` and
   `model.thinkingLevel`. `checks.aarch64-darwin.crew-sandbox-model-wiring` reads the settled
   values from both and fails when they disagree, so the two cannot drift apart again. The
@@ -408,9 +431,14 @@ What the definition and the two host services guarantee, and what each gate re-p
   `/chat/completions` to whatever base it is given: OpenRouter needs the trailing `/api/v1`,
   DeepSeek's `https://api.deepseek.com` does not.
 
+  The broker's policy comes from `personal.nix` too: `crew-sandbox.nix` passes
+  `githubApp.repos` as the `--repos-allow` file and `githubApp.installationId` as
+  `--installation`, so the broker never falls back to the example `crew-broker` compiled into
+  the binary. The same check fails while that allowlist is empty, still that example, or not a
+  list of `owner/name` entries.
+
 - **No agent holds a GitHub credential.** `crew-sandbox broker` mints one App installation
-  token per task, for one repository from the
-  [pinned repository allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/repos-allow.example),
+  token per task, for one repository from the allowlist in `personal.nix`'s `githubApp.repos`,
   with `contents` and `pull_requests` only. GitHub refuses a token for anything outside the
   App's installation, so the scope survives a compromised caller. The App private key stays
   in the vault and is injected at start with `av inject`, never written to disk.
@@ -519,10 +547,11 @@ docs/adding-a-skill.md  how to add a skill (shared, primary-only, mini-only)
 .lavish/crew-sandbox-task.md    how the sandbox works, piece by piece, with the reasoning
 .lavish/crew-sandbox-review.md  the review of the sandbox: findings, evidence, order of work
 GLOSSARY.md         shared terms
-rebuild.sh          the only entry point: fresh machine, or re-apply changes (primary by default)
-.githooks/check     formatter and lint module (--staged, --all)
+rebuild.sh          what nix run .#rebuild runs: fresh machine, or re-apply changes
+scripts/lib/rebuild-lib.sh  the rules that script applies: host, checkout, personal, firstmate
+.githooks/check     what nix run .#check runs: formatter and lint module (--staged, --all)
 .githooks/pre-commit  git hook, calls check --staged
-tests/              identity guard checks run by check --all
+tests/              rebuild and identity guard checks run by check --all
 scripts/check-docs.sh  doc links and repo paths resolve; run by check --all
 .github/workflows/  CI that runs check --all on macOS
 .stylua.toml        Lua formatting style shared with the StyLua extension
@@ -561,12 +590,12 @@ pstack ships them, including `disable-model-invocation: true`, so the local
 
 ## Checks
 
-`.githooks/check` is the module; git runs it through `.githooks/pre-commit`, which passes
-`--staged`. That is also the default.
+`nix run .#check` runs the whole gate. `.githooks/check` is the module behind it, and git
+runs that module through `.githooks/pre-commit`, which passes `--staged`.
 
 ```sh
-.githooks/check --staged   # changed files, what the hook runs
-.githooks/check --all      # every tracked file, identity tests and a flake evaluation
+nix run .#check              # every tracked file, identity tests and a flake evaluation
+nix run .#check -- --staged  # changed files, what the commit hook runs
 ```
 
 `--staged` formats staged files with nixfmt, shfmt, StyLua, Prettier and Taplo, then
@@ -576,17 +605,14 @@ file stay out of the commit.
 
 `--all` covers every tracked file, runs the identity guard tests, checks that every doc link
 and repo path resolves, and additionally evaluates the flake, which catches Nix errors that formatting and linting cannot (the
-evaluation is skipped when `nix` is not on `PATH`). `.github/workflows/checks.yml` runs
-the same command on macOS for pushes and pull requests, through the dev shell:
-
-```sh
-nix develop --impure --command ./.githooks/check --all
-```
+evaluation is skipped when `nix` is not on `PATH`). The app runs it as
+`nix develop --impure --command ./.githooks/check --all`, and `.github/workflows/checks.yml`
+runs the same command on macOS for pushes and pull requests.
 
 The dev shell takes its tools from the pinned `nixpkgs` input, so CI and this machine run
-the same versions even before `./rebuild.sh` has installed anything for the user.
+the same versions even before `nix run .#rebuild` has installed anything for the user.
 
-`rebuild.sh` sets `core.hooksPath`, so a clone it has run needs no setup. For anything
+`nix run .#rebuild` sets `core.hooksPath`, so a clone it has run needs no setup. For anything
 else:
 
 ```sh
@@ -601,14 +627,14 @@ machine that has never started the VM.
 
 Most of this is no longer needed, because the identity is dynamic.
 
-- **Another user, home or host.** Run `./rebuild.sh` as the account it should configure.
+- **Another user, home or host.** Run `nix run .#rebuild` as the account it should configure.
   `AGENTIC_DEV_ENV_USER` and `AGENTIC_DEV_ENV_HOME` may only name that same account and
   home; a different value is refused. `AGENTIC_DEV_ENV_HOST` names the
   `darwinConfigurations` attribute, not the machine hostname, and must agree with the
   `--primary`/`--mini` flag.
 - **Another config.** Add the `$HOME`-relative target and the repo path to the table in
   `home.nix`, mapped through `config.lib.file.mkOutOfStoreSymlink`, then run
-  `./rebuild.sh`. A file whose content Nix generates is rendered or seeded instead, depending
+  `nix run .#rebuild`. A file whose content Nix generates is rendered or seeded instead, depending
   on whether the application itself writes it.
 - **Homebrew is additive.** `homebrew.onActivation.cleanup = "none"`: `brews` and `casks`
   are installed, an installed one is left at the version it has, and everything else on the
@@ -623,7 +649,7 @@ Most of this is no longer needed, because the identity is dynamic.
 
   ```sh
   nix flake update automic-vault-tap
-  ./rebuild.sh
+  nix run .#rebuild
   brew upgrade --cask automic-vault/isotopes/automic-vault     # tap version is newer
   brew reinstall --cask automic-vault/isotopes/automic-vault   # force the tap's version
   ```

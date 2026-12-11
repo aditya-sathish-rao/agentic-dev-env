@@ -1,0 +1,92 @@
+# Day to day
+
+What needs a rebuild and what does not, the commands for the changes you make most, and the
+checks every commit runs.
+
+Part of the [agentic-dev-env README](../../README.md), which indexes every guide.
+
+## How config files reach your machine
+
+Not every config file is delivered the same way. There are three delivery modes, and knowing which one a file uses tells you whether an edit needs a rebuild.
+
+```mermaid
+flowchart LR
+    subgraph REPO["Repo"]
+        P["home/... configs<br/>wezterm, nvim, herdr, pi, skills"]
+        G["Content written in home.nix<br/>~/.config/git/config"]
+        V["home/.config/vscode/settings.json"]
+    end
+
+    subgraph HOME["Your $HOME"]
+        L1["Symlink into the repo"]
+        L2["Generated file<br/>read-only, from the store"]
+        L3["Real file<br/>seeded once, then owned by VS Code"]
+    end
+
+    P -- "mkOutOfStoreSymlink" --> L1
+    G -- "rendered at rebuild" --> L2
+    V -- "copied once if missing" --> L3
+
+    L1 -. "edit in the repo: instant" .-> L1
+    L2 -. "edit home.nix, then nix run .#rebuild" .-> L2
+    L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
+```
+
+| Mode          | Used for                                                                   | To change it                                                                                    |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild.**                                                      |
+| **Generated** | `~/.config/git/config`                                                     | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                             |
+| **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
+
+VS Code is the odd one out because its atomic saves cannot write through a link into the read-only Nix store. See [ADR-0008](../adr/0008-vscode-owns-its-settings.md).
+
+## Quality checks
+
+Every commit is formatted and linted automatically, and CI runs the same checks.
+
+```mermaid
+flowchart TD
+    C(["git commit"]) --> PC[".githooks/pre-commit"]
+    PC --> CHK[".githooks/check --staged"]
+    CHK --> FMT["Format staged files<br/>nixfmt, shfmt, StyLua,<br/>Prettier, Taplo"]
+    FMT --> RS["Re-stage only files<br/>the formatters changed"]
+    RS --> LINT["Lint<br/>statix, deadnix, ShellCheck,<br/>Selene, Taplo"]
+    LINT --> OK{"Findings?"}
+    OK -- "yes" --> BLOCK(["Commit blocked"])
+    OK -- "no" --> PASS(["Commit succeeds"])
+
+    PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on macOS"]
+    CI --> DEV["nix develop --impure --command<br/>./.githooks/check --all"]
+    DEV --> ALL["Every tracked file,<br/>the identity and doc checks,<br/>and a flake evaluation"]
+```
+
+```bash
+nix run .#check              # every tracked file, identity tests and a flake evaluation
+nix run .#check -- --staged  # changed files, what the hook runs
+```
+
+- `--staged` leaves unstaged hunks in a partially staged file out of the commit.
+- `--all` also runs the identity guard tests, checks that every doc link and repo path resolves, and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
+- CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `nix run .#rebuild` has installed anything.
+- `nix run .#rebuild` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
+
+## Day to day cheat sheet
+
+| I want to...                                                     | Do this                                                                                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apply a change to `home.nix`, `configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                             |
+| Change wezterm, neovim, herdr, pi or skill configs               | Edit the file under `home/`. No rebuild                                                                                                                                   |
+| Change the default model                                         | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                             |
+| Change VS Code settings                                          | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                  |
+| Change git config                                                | Edit `home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                       |
+| Update pi                                                        | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini). **Do not** run `pi update pi`: the installed copy lives in the read-only store                 |
+| Update the Automic Vault tap                                     | `nix flake update automic-vault-tap`, `nix run .#rebuild`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                              |
+| Add a skill for every machine                                    | Add a directory under `home/.agents/skills`. No `home.nix` change                                                                                                         |
+| Add a skill for one machine only                                 | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `home.nix` change                                                                   |
+| Add a new config file                                            | Add a `$HOME`-relative target and repo path to the link table in `home.nix` via `config.lib.file.mkOutOfStoreSymlink`, then `nix run .#rebuild` (`-- --mini` on the mini) |
+| Add a Homebrew app                                               | Add it to `configuration.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                         |
+| Remove a Homebrew app                                            | Remove it from `configuration.nix`, **and** `brew uninstall --cask <name>` (Homebrew is additive)                                                                         |
+| Store or rotate a secret                                         | `av save NAME`                                                                                                                                                            |
+| Run the checks by hand                                           | `nix run .#check`                                                                                                                                                         |
+| Bump a crew tool                                                 | `nix run .#update-pins -- gh-axi 0.1.52`                                                                                                                                  |
+| Check the mini                                                   | `nix run .#verify-mini`                                                                                                                                                   |

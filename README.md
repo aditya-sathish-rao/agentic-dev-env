@@ -51,8 +51,8 @@ flowchart TB
         direction TB
         RB["nix run .#rebuild<br/>the only entry point"]
         FL["flake.nix + flake.lock<br/>pinned inputs"]
-        CFG["configuration.nix<br/>system layer"]
-        HM["home.nix<br/>user layer"]
+        CFG["modules/darwin/<br/>system layer"]
+        HM["modules/home/<br/>user layer"]
         DOT["home/<br/>config files: wezterm, nvim, herdr,<br/>vscode, pi, agent skills"]
     end
 
@@ -534,9 +534,10 @@ flowchart TD
 
     NIX --> ID["identity.nix<br/>user, home, host from env"]
     NIX --> FLK["flake.nix + flake.lock<br/>pinned inputs"]
-    NIX --> CN["configuration.nix<br/>system"]
-    NIX --> TS["tailscale.nix<br/>system daemon"]
-    NIX --> HN["home.nix<br/>user + link table"]
+    NIX --> HD["hosts/<br/>primary, mini, _template"]
+    NIX --> MD["modules/darwin/<br/>system, tailscale,<br/>crew targets, crew sandbox"]
+    NIX --> MH["modules/home/<br/>user, link table, VS Code"]
+    NIX --> MG["modules/guest/<br/>the vm target"]
     NIX --> TN["tools.nix<br/>formatters and linters"]
 
     DOTS --> HOME["home/<br/>wezterm, nvim, herdr, vscode,<br/>.pi, .agents/skills, AGENTS.md"]
@@ -555,15 +556,17 @@ identity.nix          username, home directory and host, read from the environme
 identity-guard.sh     the identity refusal sourced by rebuild.sh, tested without root
 tools.nix             formatters and linters, shared by home.nix and the dev shell
 flake.nix             inputs pinned by flake.lock (nixpkgs, nix-darwin, home-manager,
-                      nix-homebrew, automic-vault/isotopes tap, pi); evaluated impurely
-configuration.nix     system: macOS defaults, fonts, homebrew taps/brews/casks
-tailscale.nix         system: the Tailscale daemon
-crew-targets.nix      the crew.targets option: where the crew stack runs on a machine
-crew-sandbox.nix      the proxy and broker services, gated on crew.targets
-modules/guest/        the `vm` target: the guest's firstmate clone, herdr and alias
-home.nix              user: packages, zsh, starship, link table, rendered VS Code settings
+                      nix-homebrew, automic-vault/isotopes tap, pi, headless); evaluated impurely
+lib/                  mk-darwin.nix builds a host file into a darwin configuration; guest-home.nix
+hosts/primary/        this Mac: the shared base, plus the VS Code cask and its home module
+hosts/mini/           the headless Mac mini: the shared base, the headless layer, both crew targets
+hosts/_template/      what a third machine is copied from
+modules/darwin/       system: macOS defaults, fonts, Homebrew, Tailscale, the crew targets and sandbox
+modules/home/         user: packages, zsh, starship, link table, rendered VS Code settings
+modules/guest/        the `vm` target: the guest's pi and fleet
 home/                 the config files (wezterm, nvim, herdr, vscode, .pi, .agents/skills, AGENTS.md)
 docs/adr/             one record per decision that is not obvious from the code
+docs/guides/          one guide per topic
 GLOSSARY.md           shared terms
 rebuild.sh            what nix run .#rebuild runs: fresh machine, or re-apply changes
 scripts/lib/rebuild-lib.sh  the rules that script applies: host, checkout, personal, firstmate

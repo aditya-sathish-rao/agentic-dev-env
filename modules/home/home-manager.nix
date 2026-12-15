@@ -1,10 +1,10 @@
 # The user environment, shared by every machine.
 #
 # darwin specialArgs stop at the darwin modules, so identity, the harness package,
-# the configuration name and the crew placement have to be handed to the
-# home-manager modules again. `config` here is the darwin configuration, which is
-# where `crew.targets` lives; home.nix reads it through an ordinary argument
-# instead of importing crew-targets.nix a second time.
+# the configuration name, the crew placement and the link posture have to be handed
+# to the home-manager modules again. `config` here is the darwin configuration,
+# which is where `crew.targets` and `crew.liveLinks` live; home.nix reads them
+# through ordinary arguments instead of importing crew-targets.nix a second time.
 {
   config,
   identity,
@@ -23,6 +23,7 @@
         personal
         ;
       crewTargets = config.crew.targets;
+      crewLiveLinks = config.crew.liveLinks;
     };
     useGlobalPkgs = true;
     useUserPackages = true;

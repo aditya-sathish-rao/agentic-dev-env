@@ -129,7 +129,7 @@ Every config file reaches `$HOME` one of three ways, and the way decides whether
 
 ```mermaid
 flowchart LR
-    Q{"Which kind<br/>of file?"} --> A["Linked file<br/>points at the repo<br/>edit it: instant"]
+    Q{"Which kind<br/>of file?"} --> A["Linked file<br/>points at the repo<br/>edit it: instant on the laptop"]
     Q --> B["Rendered file<br/>Nix generates it<br/>edit the module or<br/>personal.nix, rebuild"]
     Q --> C["Seeded file<br/>written once,<br/>then owned by the app"]
 ```
@@ -137,6 +137,8 @@ flowchart LR
 ### linked file
 
 A symlink from `$HOME` back into this repo. Edit the file in the repo and the change is live: **no rebuild**. Examples: wezterm, neovim, herdr, pi's `AGENTS.md`, skills.
+
+The headless [mini](docs/guides/mini-bringup.md) does not link these: `crew.liveLinks` is `false` there, so the same files are copied into the read-only store and an edit needs `./rebuild.sh --mini`. The files and their source of truth are the same; only whether the machine may rewrite them in place differs.
 
 ### rendered file
 

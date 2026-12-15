@@ -274,6 +274,12 @@ if [[ "$mode" == all ]]; then
         exit 1
       fi
     done
+    # crew.liveLinks decides whether a home file stays a live link into the
+    # checkout or becomes a read-only copy in the store, and the guides promise a
+    # different answer per machine. The test builds the entries the link table
+    # would put on each host and reads the store back, so a flipped default or a
+    # link table that ignores the option fails here rather than on the machine.
+    "$root/tests/home-links.test.sh"
     # Every check the flake defines for the system this gate runs on. The list
     # comes from the flake rather than from a hand-written one here, so a check
     # added to flake.nix is built without editing this hook; a system that defines

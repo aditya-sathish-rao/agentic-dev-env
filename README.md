@@ -4,8 +4,9 @@ A whole macOS dev machine, defined as code, with a crew of AI coding agents on t
 
 Run one command on a fresh Mac and it builds itself: shell, terminal, editor, CLI tools, GUI
 apps, secrets handling, and a crew you can hand a request to instead of driving one agent at a
-time. Most config files stay in this repo and are linked into `$HOME`, so most changes need no
-rebuild. It is for anyone starting from nothing who wants a reproducible machine - a second
+time. Most config files stay in this repo and are linked into `$HOME` on the laptop, so most
+changes there need no rebuild; the headless mini copies them into the read-only store instead, so
+there every config edit needs a rebuild. It is for anyone starting from nothing who wants a reproducible machine - a second
 machine is a name in a file, not a weekend - and who wants to ship with agents in parallel.
 [GLOSSARY.md](GLOSSARY.md) defines the words used here in their own narrow sense.
 
@@ -32,7 +33,7 @@ flowchart TB
         CFG --> USR["User<br/>packages, zsh, linked configs"]
         CREW["mate → first mate<br/>→ one crewmate per task"]
     end
-    DOT -. "most linked: no rebuild" .-> USR
+    DOT -. "linked on the laptop: no rebuild; copied on the mini" .-> USR
     You --> CREW
     AV[("Automic Vault<br/>every secret")] -. "av inject, one launch" .-> CREW
     CREW --> LLM["Model API"]

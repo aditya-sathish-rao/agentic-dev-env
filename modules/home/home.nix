@@ -1,6 +1,7 @@
 {
   config,
   crewTargets,
+  crewLiveLinks,
   lib,
   pkgs,
   identity,
@@ -107,7 +108,8 @@ let
     name: builtins.length (builtins.filter (other: other == name) allSkillNames) > 1
   ) allSkillNames;
 
-  # $HOME-relative link target -> repo-relative source
+  # $HOME-relative link target -> repo-relative source. How each one reaches the
+  # machine is crew.liveLinks' business, below.
   symlinks = {
     ".config/wezterm" = "home/.config/wezterm";
     ".config/nvim" = "home/.config/nvim";
@@ -136,8 +138,36 @@ let
   }
   // skillLinks;
 
-  # mkOutOfStoreSymlink never checks that its target exists, so a typo in the table
-  # above would activate a dangling link and the config would silently be absent.
+  # How one entry of that table reaches $HOME, which is the one thing the two
+  # machines disagree about. crew.liveLinks names the posture per host, so the table
+  # above stays one list and the laptop is the default:
+  #
+  #   live links (true)   the real file stays in the checkout and $HOME reaches it
+  #                       through a store symlink, so an edit applies without a
+  #                       rebuild. This is what the guides promise for the laptop.
+  #   store copies (false)
+  #                       the entry is a path, so home-manager copies it into the
+  #                       read-only store. A process running as the operator can no
+  #                       longer rewrite AGENTS.md, a skill, the pi wrapper or the
+  #                       terminal config, which is the posture for a machine nobody
+  #                       watches.
+  #
+  # Both branches keep the repo as the source of truth; only the edit path differs.
+  homeFile =
+    source:
+    if crewLiveLinks then
+      {
+        source = config.lib.file.mkOutOfStoreSymlink "${agenticDevEnv}/${source}";
+      }
+    else
+      {
+        # A path in the flake's store copy of this repo. Home-manager links $HOME at
+        # it, and the store is read-only, so the file cannot be edited in place.
+        source = ../.. + "/${source}";
+      };
+
+  # A live link never checks that its target exists, so a typo in the table above
+  # would activate a dangling link and the config would silently be absent.
   missingSources = builtins.filter (target: !builtins.pathExists (../.. + "/${symlinks.${target}}")) (
     builtins.attrNames symlinks
   );
@@ -182,11 +212,9 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
     # PATH itself is exported in programs.zsh initContent: .zshenv is wiped by
     # path_helper in a login shell.
     sessionVariables.EDITOR = "nvim";
-    # Edit in place: the real file stays in my repo, ~/.config (or Library) points at it.
+    # The link table above, delivered as live links or store copies (see homeFile).
     file =
-      builtins.mapAttrs (_: source: {
-        source = config.lib.file.mkOutOfStoreSymlink "${agenticDevEnv}/${source}";
-      }) symlinks
+      builtins.mapAttrs (_: homeFile) symlinks
       // {
         # Apple's CommandLineTools gitconfig installs an ambient osxkeychain helper, so any
         # process running as me can ask `git credential fill` for a GitHub token. An empty

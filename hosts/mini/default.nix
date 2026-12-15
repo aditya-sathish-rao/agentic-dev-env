@@ -35,6 +35,12 @@
     "vm"
   ];
 
+  # Nobody watches this machine, so an AGENTS.md, a skill, the pi wrapper or the
+  # terminal config that a process could rewrite is a posture nobody is there to
+  # notice. Copies in the store make them read-only, and an edit means a rebuild.
+  # The laptop keeps the default, live links into its checkout.
+  crew.liveLinks = false;
+
   # Both ways into this machine, switched on by hand on 2026-12-15 and declared
   # here so the health check fails if either changes. Key-only SSH is not the only
   # door: Screen Sharing authenticates with this same account's password, the

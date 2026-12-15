@@ -27,6 +27,14 @@ machine that does not exist yet is [adding a machine](add-a-machine.md).
   [ADR-0018](../adr/0018-remote-access-is-declared-and-checked.md).
 - **No editor.** The VS Code cask and its home module are primary-only, because the mini has
   nobody looking at a screen.
+- **Read-only home files.** It takes `AGENTS.md`, the skills, the `pi` wrapper and the terminal
+  configuration from this repo, like the laptop does, but copies them into the read-only Nix
+  store instead of linking them. A live link would let any process running as the operator
+  rewrite the instructions it is being held to, and nobody is at this machine to notice.
+  `crew.liveLinks = false` in its host file is that switch; the default is the laptop's live
+  links, so an edit to one of those files here needs `nix run .#rebuild -- --mini`. See
+  [crew-targets.nix](../../modules/darwin/crew-targets.nix) and
+  [day to day](day-to-day.md#how-config-files-reach-your-machine).
 
 The skill directory that is the mini's alone (`home/.agents/skills-mini`) belongs to
 [the agent crew](crew.md#global-instructions-and-skills), which owns how skills are wired.

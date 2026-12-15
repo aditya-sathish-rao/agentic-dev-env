@@ -94,7 +94,7 @@ flowchart LR
 | herdr and the rest of the crew tools, pinned in `nix/crew-tools`                                                 | Encrypt the SSH key                  |
 | Generated model files (`settings.json`, `crew-dispatch.json`, supervision pins) and the `AGENTS.md` link         |                                      |
 | `~/.local/bin` on `PATH`                                                                                         |                                      |
-| The `mate` alias in `.zshrc`                                                                                     |                                      |
+| The `mate` alias in `.zshrc`                                                                                     | Scope the GitHub App and its ruleset |
 
 Homebrew no longer prunes, so the `claude-code` cask from the old harness survives a rebuild. Run `brew uninstall --cask claude-code` once. The `opencode` package needs nothing, because it came from nix and activation replaces the profile.
 
@@ -295,11 +295,19 @@ What the definition and the two host services guarantee, and what each gate re-p
   everything except SSH from the host subnet and two host ports: 3128 is the credential-free
   `crew-sandbox proxy`, and 3130 is the model gateway, the one route that holds the model key.
   The proxy refuses any destination
-  [the pinned egress allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/egress-allow.example)
+  [the declared egress allowlist](../../modules/darwin/egress-allow)
   does not name, and allows exactly two shapes of traffic to a named host: a TLS tunnel on 443
   and a plain request on 80. DNS is closed with the rest of the internet rather than left open as
   a covert channel. The proxy binds `127.0.0.1`, which the guest reaches at `192.168.5.2`
   because Lima forwards loopback to the guest's gateway, so nothing is exposed to the LAN.
+- **The allowlist is declared here, one host and one reason per line.**
+  `modules/darwin/crew-sandbox.nix` copies `modules/darwin/egress-allow` into the Nix store
+  and passes it as `--egress-allow`, so the proxy enforces this repository's list and never
+  the example compiled into the pinned binary. Every line names the concrete need it serves,
+  marked `evidence:` where something here proves it or `provisional:` where only the guest run
+  of task C5 can. Each line is an exact host: no wildcard, no bare TLD, nothing broader than
+  the work needs. `checks.aarch64-darwin.crew-sandbox-egress-allow` fails when a line has no
+  reason, is not one host, or is not the file the proxy is given.
 - **The allowlist names hosts, and the proxy enforces the name.** An allowlisted destination is
   not enough on its own, because one CDN address can serve thousands of unrelated sites. So
   over plain HTTP the proxy discards the guest's `Host` and sets it from the destination, and
@@ -352,9 +360,11 @@ What the definition and the two host services guarantee, and what each gate re-p
   exist. [The pinned broker ruleset](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/verify/gates/broker-ruleset.json)
   is that backstop: a repository ruleset requiring one approving review, a fresh approval after
   the last push, resolved threads, and no force-push or deletion, with an empty
-  `bypass_actors` list so the App is not exempt. The CLI has no ruleset-application command, so
-  the file goes into the repository by hand, and the gate fails, naming the ruleset, when it is
-  missing. Binding a token to the task that asked is the one 3b item left:
+  `bypass_actors` list so the App is not exempt. Apply it with `gh api`, once per repository;
+  the CLI has no ruleset-application command. The commands, the readback and what the review
+  count does to a repository with one collaborator are in
+  [Protecting the default branch](#protecting-the-default-branch). The gate fails, naming the
+  ruleset, when it is missing. Binding a token to the task that asked is the one 3b item left:
   it needs the spawn path that moves in with phase 4, which is what knows each task's repository.
 - **A kill switch stops, then revokes.** `crew-sandbox down` stops the VM first and only then
   asks a running broker to revoke every token it issued. The order is the point: while the
@@ -378,6 +388,81 @@ that holds in isolation and fails in combination. It also runs the allowlist ass
 the keyed proxy, so `check model` cannot report a key that stays home while the allowlist is
 wrong. The gate stages its scripts in `/run/crew-gate`, a root-owned directory on tmpfs that
 `agent` cannot write; a failed copy is reported as tampering rather than as an rsync error.
+
+## The GitHub App
+
+The broker mints one App installation token per task, for one repository named in `personal.nix`'s `githubApp.repos`. Three things make that token safe, and all three are set on GitHub rather than here: the App's permissions, the repositories its installation reaches, and the ruleset on each of those repositories' default branches. Two of the three are web-only, so they are captain steps; the third applies with `gh api`.
+
+The App is `crew-token-broker`, id `5853565` in `personal.nix`'s `githubApp.id`. The settings URLs below are under your own account, so they name the App and the installation directly instead of describing how to find them.
+
+### Permissions: contents and pull requests, both at write
+
+| Repository permission | Level          | What the token does with it                 |
+| --------------------- | -------------- | ------------------------------------------- |
+| Contents              | Read and write | clone the repository, push an agent branch  |
+| Pull requests         | Read and write | open the pull request, read its check state |
+
+Everything else, Actions, Administration, Secrets and Workflows included, stays **No access**: a token that can write contents is already enough to push a branch, and each extra permission widens what a compromised caller can reach. `metadata: read` is not a choice, because GitHub grants it to every App.
+
+Set the two permissions on [the App's permissions page](https://github.com/settings/apps/crew-token-broker/permissions): **Repository permissions** → Contents = **Read and write**, Pull requests = **Read and write** → **Save changes**. A changed permission leaves every installation holding a review request, so open [the installation](https://github.com/settings/installations/184143859) and press **Review request** → **Approve**, or the App keeps running on the old set. The permission set has no API: `gh api /app` reads it, and the REST API has no update for an App, so the settings page is the only place that writes it.
+
+### Scoping the installation to named repositories
+
+An installation set to **All repositories** reaches every repository the account has and every one it creates later, so a repository nobody chose for the crew is reachable before anyone writes it into the broker's allowlist. Set **Repository access** → **Only select repositories** on [the installation's settings](https://github.com/settings/installations/184143859), pick the repositories that are in `personal.nix`'s `githubApp.repos`, and **Save**. No endpoint makes that switch: `PUT /user/installations/{id}/repositories` adds to an already-selected set, and only the console turns `all` into `selected`.
+
+Pick at least two repositories. `check broker` proves the token's scope by writing to a repository the App is installed on but the token is not scoped to (`--other-repo`); against the repository the token is for, a 404 says the App never saw it, which proves nothing about scope.
+
+### Reading the scope back
+
+Use the App's own key from the vault, not your own `gh` token: `gh api /user/installations` answers 403 for the account token, because that endpoint takes a user-to-server token issued for the App.
+
+```bash
+app_id=5853565   # personal.nix's githubApp.id
+jwt=$(APP_ID=$app_id av inject +GITHUB_APP_PRIVATE_KEY -- bash -c '
+  b64() { openssl base64 -A | tr "+/" "-_" | tr -d "="; }
+  now=$(date +%s)
+  header=$(printf %s "{\"alg\":\"RS256\",\"typ\":\"JWT\"}" | b64)
+  payload=$(printf "{\"iat\":%d,\"exp\":%d,\"iss\":\"%s\"}" "$((now - 60))" "$((now + 540))" "$APP_ID" | b64)
+  signature=$(printf %s "$header.$payload" \
+    | openssl dgst -sha256 -sign <(printf %s "$GITHUB_APP_PRIVATE_KEY") | b64)
+  printf %s "$header.$payload.$signature"')
+
+gh api /app --header "Authorization: Bearer $jwt" \
+  --jq '{slug, permissions, installations_count}'
+gh api /app/installations --header "Authorization: Bearer $jwt" \
+  --jq '.[] | {id, repository_selection, permissions}'
+```
+
+The JWT is good for nine minutes, so build it and spend it at once. The second call prints the installation: `repository_selection` reads `selected` once the scope is named, and `all` before that. For the repository list itself, mint an installation token from the same JWT and ask with it:
+
+```bash
+id=184143859   # from the call above; it changes only if the App is reinstalled
+token=$(gh api -X POST "/app/installations/$id/access_tokens" \
+  --header "Authorization: Bearer $jwt" --jq .token)
+GH_TOKEN=$token gh api /installation/repositories --jq '.repositories[].full_name'
+```
+
+### Protecting the default branch
+
+`contents: write` can push a branch, so without a ruleset the token can push the default branch too, and `pull_requests: write` can merge a pull request nobody else opened. The ruleset is the half of the backstop GitHub enforces on the App itself. crew-sandbox ships the file it expects, with an empty `bypass_actors` list so neither the App nor the repository admin is exempt, and `check broker` reads the applied rules back and fails, naming the file, when the `pull_request` rule is missing.
+
+```bash
+repo=aditya-sathish-rao/crew-sandbox   # once per repository the App reaches
+gh api /repos/aditya-sathish-rao/crew-sandbox/contents/verify/gates/broker-ruleset.json \
+  --jq .content | base64 -d > /tmp/broker-ruleset.json
+gh api -X POST "/repos/$repo/rulesets" --input /tmp/broker-ruleset.json
+```
+
+Read it back from the rules that apply to the branch, not from the request:
+
+```bash
+gh api "/repos/$repo/rulesets" --jq '.[] | {id, name, enforcement, target}'
+gh api "/repos/$repo/rules/branches/main" --jq '[.[].type]'
+```
+
+The second call prints `pull_request`, `non_fast_forward` and `deletion` once the ruleset is active, and the rule condition is `~DEFAULT_BRANCH`, so it follows the repository if the branch is renamed. Keep `branches/main/protection` out of the readback: that endpoint reports the older classic protection only, so it answers 404 `Branch not protected` while a repository ruleset is active. A 404 there is not evidence that the branch is unprotected.
+
+The shipped file requires one approving review and a fresh approval after the last push. GitHub never lets an author approve their own pull request, so on a repository with one collaborator that approval cannot come from anywhere and every pull request waits, the captain's included. Either add a reviewer or drop `required_approving_review_count` to `0` in a copy of the file; agentic-dev-env runs the same ruleset with zero approvals for that reason. The count is also what binds the agents: with zero approvals the ruleset still refuses a direct write to the default branch, which is what `check broker` asserts, but a `pull_requests: write` token can then merge its own pull request.
 
 ## Global instructions and skills
 

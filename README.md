@@ -127,7 +127,7 @@ does step by step, the Automic Vault commands, and a checklist. If a step fails,
 ## Layout
 
 ```text
-flake.nix, flake.lock   inputs pinned; the apps a person runs: rebuild, check, update-pins, verify-mini
+flake.nix, flake.lock   inputs pinned; the apps a person runs: rebuild, check, update-pins, verify-mini, tag-known-good
 identity.nix            username, home and host, read from the environment
 rebuild.sh              what nix run .#rebuild runs, with the rules in scripts/lib/
 hosts/                  one directory per machine: primary, mini, _template for a third
@@ -143,16 +143,16 @@ GLOSSARY.md             shared terms
 
 Each topic has exactly one guide:
 
-| Guide                                                    | What it owns                                                                |
-| -------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [Setup guide](docs/guides/setup.md)                      | a fresh Mac: personal values, the steps, the checklist, how a rebuild works |
-| [Day to day](docs/guides/day-to-day.md)                  | what needs a rebuild, the cheat sheet, the checks every commit runs         |
-| [The agent crew](docs/guides/crew.md)                    | the cast, `mate`, model and effort settings, skills, the sandbox            |
-| [Secrets](docs/guides/secrets.md)                        | the vault policy, per-launch injection, rotation, the `av scan` findings    |
-| [Adapting this to your machine](docs/guides/adapting.md) | another user, home, host, config file, Homebrew app, tap or model           |
-| [Troubleshooting](docs/guides/troubleshooting.md)        | symptom, cause and fix                                                      |
-| [Mini bring-up](docs/guides/mini-bringup.md)             | the headless Mac mini: what it adds, rebuilding it, the gates still open    |
-| [Adding a machine](docs/guides/add-a-machine.md)         | a third machine, from the template                                          |
+| Guide                                                    | What it owns                                                                                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Setup guide](docs/guides/setup.md)                      | a fresh Mac: personal values, the steps, the checklist, how a rebuild works                                              |
+| [Day to day](docs/guides/day-to-day.md)                  | what needs a rebuild, the cheat sheet, the checks every commit runs                                                      |
+| [The agent crew](docs/guides/crew.md)                    | the cast, `mate`, model and effort settings, the GitHub App and its ruleset, the skills, and where the crew runs         |
+| [Secrets](docs/guides/secrets.md)                        | the vault policy, per-launch injection, rotation, and the `av scan` findings                                             |
+| [Adapting this to your machine](docs/guides/adapting.md) | another user, home, host, config file, Homebrew app, tap or model, and where the [ADRs](docs/adr/README.md) are recorded |
+| [Troubleshooting](docs/guides/troubleshooting.md)        | symptom, cause and fix                                                                                                   |
+| [Mini bring-up](docs/guides/mini-bringup.md)             | the headless Mac mini: what it adds, rebuilding it, the bring-up gates still open                                        |
+| [Adding a machine](docs/guides/add-a-machine.md)         | a third machine, from the template                                                                                       |
 
 Decisions that are not obvious from the code are in [docs/adr/](docs/adr/README.md), one record
 per decision with its status. [docs/README.md](docs/README.md) only indexes the directory.

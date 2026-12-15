@@ -76,6 +76,7 @@ Every command a person runs here is a flake app. An app needs nix and nothing el
 | `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode                                                |
 | `nix run .#update-pins -- <tool> [version]` | bump the npm tools, treehouse, no-mistakes and graphify; herdr is pinned by hand ([crew guide](crew.md#bumping-a-crew-tool)) |
 | `nix run .#verify-mini`                     | the mini's health check: one PASS, FAIL or SKIP line per check, naming the one that is down, and exit 1 if anything fails    |
+| `nix run .#tag-known-good`                  | record this commit as known-good on this machine, after the health check and the full gate have passed                       |
 
 Run one from anywhere inside the clone, and put its own arguments after `--`, which is how `nix run` separates its flags from the app's. A Mac with no nix yet is the one exception, because there is nothing to evaluate a flake with: the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and takes over from there.
 

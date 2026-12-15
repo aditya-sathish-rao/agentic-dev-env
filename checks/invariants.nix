@@ -102,6 +102,36 @@ let
   # way; the ones about the operator's own policy bind only once the App id is real.
   brokerConfigured = !(builtins.elem "githubApp.id" guestPersonal._placeholders);
 
+  # --- crew-sandbox-egress-allow ------------------------------------------------
+  #
+  # The proxy's allowlist is this repository's declared file, one host and one reason
+  # per line, never the example compiled into the pinned binary. These rows read the
+  # file a person edits and the flag launchd is actually given, so an entry added
+  # without a reason, or a service that stops passing the file, fails here.
+  egressAllowSource = ../modules/darwin/egress-allow;
+  egressAllowText = builtins.readFile egressAllowSource;
+  egressAllowPath = flagValue proxyArgs "egress-allow";
+  # A line is blank, a whole-line comment, or `<host> # <reason>`. The proxy strips
+  # the `#` and everything after it, so the host is the part before the first one.
+  egressAllowLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
+    map lib.trim (lib.splitString "\n" egressAllowText)
+  );
+  egressAllowHost = line: lib.trim (lib.head (lib.splitString "#" line));
+  egressAllowReason = line: lib.trim (lib.concatStringsSep "#" (lib.tail (lib.splitString "#" line)));
+  # One DNS name and nothing broader: no leading dot (which would admit every
+  # subdomain), no `*`, no bare TLD (the pattern needs at least two labels), and no
+  # address, because only names are allowed and the proxy resolves them itself.
+  egressAllowHostShaped =
+    host:
+    builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+" host != null;
+  egressAllowHosts = map egressAllowHost egressAllowLines;
+  egressAllowBadHosts = builtins.filter (host: !(egressAllowHostShaped host)) egressAllowHosts;
+  egressAllowReasonShaped =
+    reason: lib.hasPrefix "evidence:" reason || lib.hasPrefix "provisional:" reason;
+  egressAllowBadReasons = builtins.filter (
+    line: !(egressAllowReasonShaped (egressAllowReason line))
+  ) egressAllowLines;
+
   # The guest's toolchain gate asserts each of these resolves under /nix/store, so a
   # tool that arrives from the distribution fails rather than passing quietly.
   guestTools = [
@@ -430,6 +460,29 @@ in
   (row "crew-sandbox-model-wiring" "broker-repos-shaped" {
     ok = !brokerConfigured || builtins.all brokerRepoShaped brokerRepos;
     msg = "githubApp.repos has an entry that is not owner/name: ${builtins.toJSON brokerRepos}";
+  })
+
+  # The declared egress allowlist. The file is `modules/darwin/egress-allow`; these
+  # rows make a line without a reason, a wildcard or a host the file does not name
+  # visible at check time rather than in a proxy deny log weeks later.
+  (row "crew-sandbox-egress-allow" "file-parses" {
+    ok = egressAllowLines != [ ] && egressAllowBadHosts == [ ];
+    msg = "modules/darwin/egress-allow must name at least one host, each on its own line as one DNS name with no leading dot, no wildcard and no bare TLD; these lines are not: ${builtins.toJSON egressAllowBadHosts}";
+  })
+  (row "crew-sandbox-egress-allow" "every-line-has-a-reason" {
+    ok = egressAllowBadReasons == [ ];
+    msg = "every line of modules/darwin/egress-allow needs a reason beginning with `evidence:` or `provisional:` so a reader can justify or delete it; these lines have none: ${builtins.toJSON (map egressAllowHost egressAllowBadReasons)}";
+  })
+  (row "crew-sandbox-egress-allow" "no-duplicate-hosts" {
+    ok = lib.unique egressAllowHosts == egressAllowHosts;
+    msg = "modules/darwin/egress-allow names a host more than once: ${builtins.toJSON egressAllowHosts}";
+  })
+  (row "crew-sandbox-egress-allow" "service-passes-the-declared-file" {
+    ok =
+      egressAllowPath != null
+      && lib.hasPrefix "/nix/store/" egressAllowPath
+      && builtins.readFile egressAllowPath == egressAllowText;
+    msg = "the proxy arguments do not carry modules/darwin/egress-allow as --egress-allow, so the proxy falls back to the example compiled into the binary or enforces a different list: ${builtins.toJSON egressAllowPath}";
   })
 
   # `check toolchain --expected-tools` must find every tool, so a tool that arrives

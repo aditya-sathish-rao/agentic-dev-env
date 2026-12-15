@@ -159,6 +159,12 @@
                 systemPkgs.jq
               ];
             };
+
+            # Record this machine as known-good: an annotated tag on HEAD, made
+            # only when `nix run .#verify-mini` and `nix run .#check -- --all`
+            # both passed. It runs both itself or records supplied exit codes, so
+            # it needs no tool beyond the ones the runner already supplies.
+            tag-known-good = ''exec ./scripts/tag-known-good.sh "$@"'';
           }
       );
 

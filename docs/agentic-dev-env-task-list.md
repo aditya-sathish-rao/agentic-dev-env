@@ -341,6 +341,13 @@ git -C ~/firstmate remote -v
 gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset.json
 ```
 
+**Applied 2026-12-15:** the `crew-gate: human merge only` ruleset is active on `crew-sandbox`
+and `career-pilot`, and the default branch of each reads back as `pull_request`,
+`non_fast_forward` and `deletion`. The App's permission set and its repository access are App
+settings with no API behind them, so they remain captain steps and this item stays open: the
+installation is still scoped to all repositories rather than named ones. Both console screens
+and the command-line readback are in [the crew guide](guides/crew.md#the-github-app).
+
 ---
 
 ## C. Verification on the mini (needs the hardware)
@@ -357,6 +364,10 @@ gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset
   `jq`. The lines, and the reasons the checks are shaped this way, are in
   [the bring-up guide](guides/mini-bringup.md#the-health-check). The pseudo code below is kept
   only to show what the real script replaced.
+- **Extended 2026-12-15:** Remote Login and Screen Sharing, the machine's two remote-access
+  doors, are declared in `modules/darwin/remote-access.nix` and checked against
+  `/etc/remote-access.conf`, so neither can change without a failing line. See
+  [ADR-0018](adr/0018-remote-access-is-declared-and-checked.md).
 
 ```bash
 # pseudo, superseded by scripts/verify-mini.sh
@@ -800,9 +811,17 @@ done
 - **Depends on:** C2, C5
 - **Done when:** after the mini passes `verify-mini.sh` and `check all`, one command tags the
   commit `known-good-YYYYMMDD` and records it in `docs/STATUS.md`, so a rollback target exists.
+- **Built 2026-12-15:** `nix run .#tag-known-good` runs `scripts/tag-known-good.sh`, which runs
+  `nix run .#verify-mini` and `nix run .#check -- --all` (or records exit codes a caller supplies
+  with `--verify-mini-status`/`--check-status`) and creates the annotated tag
+  `known-good-<host>-<date>` on HEAD only when both exited 0. The tag message is the record: the
+  commit, the host, both commands and their exit statuses. It stays local, and `git push origin
+<tag>` is the documented follow-through. `docs/STATUS.md` is not created here: the tag message
+  is the rollback record, and that file belongs to a wider status task. No tag exists on the
+  mini yet, because `verify-mini.sh` fails there today.
 
 ```bash
-# pseudo
+# pseudo, superseded by scripts/tag-known-good.sh
 ./scripts/verify-mini.sh && nix run .#crew-sandbox -- check all ... \
   && git tag -a "known-good-$(date +%Y%m%d)" -m "mini verified" && git push origin --tags
 ```

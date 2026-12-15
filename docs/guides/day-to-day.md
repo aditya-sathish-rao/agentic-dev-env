@@ -49,7 +49,8 @@ VS Code is the odd one out because its atomic saves cannot write through a link 
 
 ## Quality checks
 
-Every commit is formatted and linted automatically, and CI runs the same checks.
+Every commit is formatted and linted automatically, and CI runs the same checks on
+aarch64 Linux.
 
 ```mermaid
 flowchart TD
@@ -62,9 +63,9 @@ flowchart TD
     OK -- "yes" --> BLOCK(["Commit blocked"])
     OK -- "no" --> PASS(["Commit succeeds"])
 
-    PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on macOS"]
+    PUSH(["Push or pull request"]) --> CI[".github/workflows/checks.yml<br/>on aarch64 Linux"]
     CI --> DEV["nix develop --impure --command<br/>./.githooks/check --all"]
-    DEV --> ALL["Every tracked file,<br/>the identity and doc checks,<br/>and a flake evaluation"]
+    DEV --> ALL["Every tracked file,<br/>the identity and doc checks,<br/>the invariants, and a flake evaluation"]
 ```
 
 ```bash
@@ -76,6 +77,32 @@ nix run .#check -- --staged  # changed files, what the hook runs
 - `--all` also runs the identity guard tests, checks that every doc link and repo path resolves, and evaluates the flake. The evaluation catches Nix errors that formatting and linting cannot, and is skipped when `nix` is not on `PATH`.
 - CI uses the dev shell, which takes its tools from the pinned `nixpkgs` input, so CI and your machine run the same versions even before `nix run .#rebuild` has installed anything.
 - `nix run .#rebuild` sets `core.hooksPath` for you. On any other clone, run `git config core.hooksPath .githooks`.
+
+### What CI proves, and what it leaves to a Mac
+
+The required job is `checks (aarch64-linux)`. It is not on a macOS runner on purpose: a
+hosted macOS job that cannot acquire a runner is held queued and then dropped, which leaves
+a pull request red with no step run and no verdict - 34 runs did exactly that on 2026-12-15
+([ADR-0019](../adr/0019-the-checks-gate-runs-on-linux.md)). Every step here is a format, a
+lint, a test or an _evaluation_, and both Darwin configurations evaluate to text on any
+system, so a Linux runner produces the same verdict in minutes. The one thing that needs
+naming there is the platform: a Darwin configuration is built for the machine evaluating it
+(`lib/target-system.nix`), so the hook names `aarch64-darwin` when it is not running on a
+Mac.
+
+- **Proven on every pull request:** formatting and lint, doc links and repo paths, the
+  identity, pi-key-name, rebuild, verify-mini and tag-known-good tests, the `home-links`
+  posture, the evaluation of both Darwin configurations and the guest's home, and every
+  invariant row in `checks/invariants.nix`.
+- **Proven only on a Mac:** `tests/home-links.test.sh` builds the four home-file entries per
+  host and reads the store back, and `graphify-grammars-load` imports four tree-sitter
+  grammars in one process ([ADR-0013](../adr/0013-graphify-is-a-crew-tool.md)). Both need a
+  Darwin builder. `nix run .#check -- --all` runs them, and `nix run .#tag-known-good`
+  refuses to tag unless that gate passed, so a green pull request is not the whole proof -
+  it is the proof a Linux machine can produce.
+
+A pin-changing pull request additionally waits on the `crew-tools` job that builds the set
+for `aarch64-darwin`. That job is still on macOS and can be cancelled the same way.
 
 ## Day to day cheat sheet
 

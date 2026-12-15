@@ -26,8 +26,10 @@ let
 
   # The one agent harness every first mate and crewmate runs. Its package brings
   # its own Node and model catalog, so `pi` and everything it needs come from the
-  # flake input, pinned by flake.lock instead of a global npm install.
-  piPackage = pi.packages.${builtins.currentSystem}.default;
+  # flake input, pinned by flake.lock instead of a global npm install. The platform
+  # is the configuration's own, so a gate on a machine of another system evaluates
+  # the Mac's package rather than asking for one that system cannot have.
+  piPackage = pi.packages.${import ./target-system.nix}.default;
 in
 hostName: hostModule:
 nix-darwin.lib.darwinSystem {

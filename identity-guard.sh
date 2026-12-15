@@ -3,10 +3,15 @@
 # own. It refuses an identity that is not the account running the process.
 
 # The home directory the account really has, as the system records it. dscl is
-# authoritative on macOS; id -P is the fallback when dscl has no entry.
+# authoritative on macOS and getent on Linux; id -P is the fallback when neither has an
+# entry. The guard runs in CI, on a Linux runner as well as on a Mac, so it cannot
+# assume either tool exists.
 account_home() {
   local user=$1 home
   home=$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '/^NFSHomeDirectory:/ {print $2; exit}')
+  if [[ -z "$home" ]]; then
+    home=$(getent passwd "$user" 2>/dev/null | cut -d: -f6)
+  fi
   if [[ -z "$home" ]]; then
     home=$(id -P "$user" 2>/dev/null | cut -d: -f9)
   fi

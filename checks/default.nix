@@ -8,6 +8,11 @@
 #
 # Built rather than thrown: a throw during evaluation surfaces as an opaque
 # "attribute does not exist" instead of the message.
+#
+# The rows are decided by evaluation, so they are built for whichever system the gate
+# runs on and a Linux runner asserts them without a Darwin builder. Only
+# `graphify-grammars-load` asks for Darwin: it imports the grammar modules, so it is a
+# build of the thing that breaks, not a comparison of values (ADR-0013).
 {
   pkgs,
   guestHome,
@@ -44,8 +49,12 @@ let
           mkdir -p $out
         ''
       else
+        # The message is text to print, never something this derivation consumes. A
+        # store path quoted inside it would otherwise become a build input, and a gate
+        # on one system would try to build the other system's path just to print a
+        # sentence about it.
         ''
-          echo ${lib.escapeShellArg row.msg} >&2
+          echo ${lib.escapeShellArg (builtins.unsafeDiscardStringContext row.msg)} >&2
           exit 1
         ''
     );
@@ -64,12 +73,14 @@ let
 in
 byName invariants
 // lib.listToAttrs (map (group: lib.nameValuePair group (mkGroup group)) groups)
-// {
+// lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-darwin") {
   # nixpkgs' darwin grammar bindings each name their parser dependency as the bare
   # string "parser" until fixGrammarDylibs rewrites them, so every binding resolves
   # against whichever grammar loaded first. It only shows with two grammars in one
   # process, which a build-only gate cannot see: this imports four. See ADR-0013.
-  # It is a build, not a row, because importing the grammars is the assertion.
+  # It is a build, not a row, because importing the grammars is the assertion. Darwin
+  # only: the bug is in the darwin wheels, and building this elsewhere would compile
+  # every grammar to prove nothing about it.
   graphify-grammars-load =
     pkgs.runCommand "agentic-dev-env-graphify-grammars-load"
       {

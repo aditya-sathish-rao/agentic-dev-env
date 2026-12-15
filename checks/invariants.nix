@@ -229,6 +229,72 @@ let
   miniHomebrewUser = mini.config.homebrew.user;
   miniHomebrewStateDir = mini.config.homebrew.prefix + "/var/homebrew";
 
+  # --- home-links ---------------------------------------------------------------
+  #
+  # crew.liveLinks is the one thing the two machines disagree about, and the guides
+  # promise a different posture per machine (docs/guides/day-to-day.md). The option
+  # decides the *shape* each entry of the link table settles to: a live link is a
+  # derivation, a store symlink back into the checkout, and a store copy is the plain
+  # path home-manager copies into the read-only store.
+  #
+  # tests/home-links.test.sh proves the same promise by building the entries and
+  # reading the store back, which needs a Darwin builder. These rows assert the switch
+  # on the settled value, so a gate that cannot build for Darwin still fails when the
+  # option stops reaching the link table; the materialization itself is the part that
+  # gate cannot see, and ADR-0019 records it.
+  hostConfigs = {
+    inherit primary mini;
+  };
+  # One target per delivery shape the guides name. The table itself is home.nix's.
+  promisedHomeFiles = [
+    ".claude/CLAUDE.md"
+    ".config/wezterm"
+    ".local/bin/pi"
+    ".agents/skills/writing-for-agents"
+  ];
+  homeLinkShape =
+    source:
+    if source == null then
+      "absent"
+    else if builtins.isPath source then
+      "store-copy"
+    else if builtins.isAttrs source && source ? outPath then
+      "derivation"
+    else
+      "something else";
+  # The posture each machine is documented to have. The same promise is stated in
+  # docs/guides/day-to-day.md and read back from the store by
+  # tests/home-links.test.sh; a machine that really changes posture changes all
+  # three.
+  documentedLiveLinks = {
+    primary = true;
+    mini = false;
+  };
+  homeLinkRows =
+    host:
+    let
+      config = hostConfigs.${host};
+      live = config.config.crew.liveLinks;
+      files = config.config.home-manager.users.${config.config.system.primaryUser}.home.file;
+      shapeOf = target: homeLinkShape (files.${target}.source or null);
+      expected = if live then "derivation" else "store-copy";
+      drifted = builtins.filter (target: shapeOf target != expected) promisedHomeFiles;
+    in
+    [
+      (row "home-links" "${host}-documented-posture" {
+        ok = live == documentedLiveLinks.${host};
+        msg = "${host} has crew.liveLinks=${builtins.toJSON live}, but it is documented as the ${
+          if documentedLiveLinks.${host} then "live" else "copy"
+        } posture. docs/guides/day-to-day.md promises it and tests/home-links.test.sh proves it; change them with the host file if the machine really changes.";
+      })
+      (row "home-links" "${host}-entry-shape" {
+        ok = drifted == [ ];
+        msg = "${host} has crew.liveLinks=${builtins.toJSON live}, so every link-table entry should settle to a ${expected}, and these do not: ${
+          builtins.toJSON (map (target: "${target} (${shapeOf target})") drifted)
+        }. A live link is a derivation, a store symlink back into the checkout; a store copy is a plain path.";
+      })
+    ];
+
   # --- option-descriptions ------------------------------------------------------
   #
   # No option ships without a description: it is the only thing a reader of the
@@ -532,5 +598,6 @@ in
     msg = "the mini's Homebrew activation text no longer covers ${miniHomebrewStateDir}.";
   })
 ]
+++ lib.concatMap homeLinkRows (builtins.attrNames hostConfigs)
 ++ map optionDescriptionRow localOptions
 ++ map uncoveredFileRow uncoveredFiles

@@ -1,5 +1,15 @@
 name: checks
 
+# The gate a pull request reads before it merges.
+#
+# It runs on aarch64 Linux, not on macOS. Every step below formats, lints, tests or
+# evaluates, and both Darwin configurations evaluate to text on any system, so no
+# Darwin builder is needed to get a verdict. A required job on a hosted macOS runner
+# is not a verdict: when that pool is empty GitHub holds the job queued and then
+# drops it, and the pull request is left red with no step run and no log (34 such
+# runs before this job moved, each `steps: []`, `runner_name: ""`, job cancelled, run
+# failed after ~15 minutes). See docs/adr/0019-the-checks-gate-runs-on-linux.md for
+# what that leaves uncovered and where the uncovered checks run instead.
 on: [push, pull_request]
 
 permissions:
@@ -7,11 +17,24 @@ permissions:
 
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request run superseded by a newer push has nothing left to prove, so
+  # cancelling it is free. A run on main is the only record that commit was checked,
+  # so a newer push must not cancel it.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
-    runs-on: macos-latest
+    # Named so the pull request says which system produced the verdict: the same
+    # command also runs on a Mac, where the Darwin-only checks are added.
+    name: checks (aarch64-linux)
+    # The flake builds for aarch64-linux and aarch64-darwin only, and the hook builds
+    # the checks of the system it runs on, so this runner's architecture is what makes
+    # those checks exist. Add a system to flake.nix before changing the runner.
+    runs-on: ubuntu-24.04-arm
+    # Cold, this is a dev shell to fetch, two Darwin configurations to evaluate and
+    # forty-odd trivial checks to build. Thirty minutes leaves room on a slow cache
+    # day and still fails loudly instead of holding a pull request overnight.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
@@ -23,8 +46,7 @@ jobs:
         run: |
           export AGENTIC_DEV_ENV_USER="${AGENTIC_DEV_ENV_USER:-$(id -un)}"
           export AGENTIC_DEV_ENV_HOME="${AGENTIC_DEV_ENV_HOME:-$HOME}"
-          # personal.nix is gitignored, so CI evaluates the loader's generic defaults
-          # and every one of them is a placeholder. Say that is intended: the rebuild
-          # refuses a placeholder file, and this is its documented way past that.
-          export AGENTIC_DEV_ENV_ALLOW_PLACEHOLDERS=1
+          # personal.nix is gitignored, so CI evaluates the loader's generic defaults.
+          # Nothing in this job refuses a placeholder: only the rebuild does, and the
+          # flake merely reports the ones it finds.
           nix develop --impure --command ./.githooks/check --all

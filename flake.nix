@@ -190,23 +190,24 @@
       homeConfigurations."agent@aarch64-linux" = guestHome;
       darwinConfigurations = { inherit primary mini; };
 
-      # One derivation per clause, one message per failure; Darwin only, since the
-      # guest's gate runs inside the VM. See checks/default.nix.
+      # One derivation per clause, one message per failure. Every row compares settled
+      # values, so every system can assert them: the gate on aarch64 Linux builds these
+      # without a Darwin builder, which is why the required check no longer waits on a
+      # macOS runner. The checks that do need a Darwin builder are named in
+      # checks/default.nix. See ADR-0019.
       checks = forAllSystems (
-        systemPkgs: system:
-        nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") (
-          import ./checks {
-            pkgs = systemPkgs;
-            inherit
-              guestHome
-              guestHost
-              guestPersonal
-              primary
-              mini
-              template
-              ;
-          }
-        )
+        systemPkgs: _:
+        import ./checks {
+          pkgs = systemPkgs;
+          inherit
+            guestHome
+            guestHost
+            guestPersonal
+            primary
+            mini
+            template
+            ;
+        }
       );
     };
 }

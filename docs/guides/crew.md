@@ -33,7 +33,7 @@ sequenceDiagram
     participant GH as GitHub (hardened gh)
 
     You->>Mate: mate
-    Mate->>AV: av inject +MODEL_API_KEY -- env FM_BACKEND=herdr pi
+    Mate->>AV: av inject +model.keySecret -- env FM_BACKEND=herdr pi
     AV-->>FM: starts pi with the key, for this process only
     You->>FM: describe what you want built
     FM->>FM: split the request into parallel tasks
@@ -146,8 +146,9 @@ suggests.
 <summary>Removing the old installer copies, after a soak</summary>
 
 A machine that predates the Nix-owned tools keeps copies in `~/.local/bin` and
-`/opt/homebrew/bin`, where they shadow the pinned ones. Deletion is deliberately separate from
-the switch. Once `command -v` has been returning profile paths for a week:
+`/opt/homebrew/bin`, where they shadow the pinned ones, so `command -v` keeps answering with the
+old path until they are gone. Deletion is deliberately separate from the switch. Once a week has
+passed since the rebuild that switched this machine to the pinned tools:
 
 ```sh
 npm uninstall -g gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
@@ -292,8 +293,9 @@ What the definition and the two host services guarantee, and what each gate re-p
   through `models.json`, so the guest does not need a TLS-terminating proxy. Its configured
   provider points at `http://host.lima.internal:3130/model`, a gateway route beside the host
   proxy. The guest presents a random token created inside the VM (`/etc/crew-model-token`), and
-  only the host proxy process ever holds the real `MODEL_API_KEY`, injected from the vault when
-  the host proxy agent starts. The gateway strips the guest's `Authorization` header, adds the
+  only the host proxy process ever holds the real key, the secret named by `model.keySecret` in
+  `personal.nix` (`MODEL_API_KEY` in the example), injected from the vault when the host proxy
+  agent starts. The gateway strips the guest's `Authorization` header, adds the
   real one, forwards only `GET /models` and `POST /chat/completions` to the upstream set in
   `crew-sandbox.nix`, and refuses the route when either half is missing. `check model` proves a
   request without the token is refused, a request with it reaches the API, and no environment

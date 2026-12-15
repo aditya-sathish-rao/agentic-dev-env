@@ -136,7 +136,7 @@ flowchart LR
 
 ### linked file
 
-A symlink from `$HOME` back into this repo. Edit the file in the repo and the change is live: **no rebuild**. Examples: wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config.
+A symlink from `$HOME` back into this repo. Edit the file in the repo and the change is live: **no rebuild**. Examples: wezterm, neovim, herdr, pi's `AGENTS.md`, skills.
 
 ### rendered file
 
@@ -172,7 +172,7 @@ The Automic Vault command-line tool, installed by the app's **Install av CLI** b
 
 ### approval
 
-The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for `MODEL_API_KEY` stops it asking on every `mate` launch.
+The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for the secret named by `model.keySecret` (`MODEL_API_KEY` in the example) stops it asking on every `mate` launch.
 
 ### hardening
 
@@ -301,7 +301,7 @@ The `agent` Linux user inside the crew VM. Commands run through `crew-sandbox ru
 
 ### model gateway
 
-The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through `guest/models.json`; the gateway checks the token in `/etc/crew-model-token`, replaces it with the real `MODEL_API_KEY` that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` overrides the guest's `models.json` and `settings.json` from [personal.nix](#personalnix), and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
+The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through `guest/models.json`; the gateway checks the token in `/etc/crew-model-token`, replaces it with the real model key, the secret named by `model.keySecret` in `personal.nix` (`MODEL_API_KEY` in the example) that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` overrides the guest's `models.json` and `settings.json` from [personal.nix](#personalnix), and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
 
 ### token broker
 

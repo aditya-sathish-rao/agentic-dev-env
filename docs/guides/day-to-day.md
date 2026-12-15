@@ -12,8 +12,8 @@ Not every config file is delivered the same way. There are three delivery modes,
 ```mermaid
 flowchart LR
     subgraph REPO["Repo"]
-        P["home/... configs<br/>wezterm, nvim, herdr, pi, skills"]
-        G["Content written in modules/home/home.nix<br/>~/.config/git/config"]
+        P["home/... configs<br/>wezterm, nvim, herdr, pi's AGENTS.md, skills"]
+        G["Content written in a module or personal.nix<br/>~/.config/git/config, the model files"]
         V["home/.config/vscode/settings.json"]
     end
 
@@ -32,11 +32,11 @@ flowchart LR
     L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
 ```
 
-| Mode          | Used for                                                                   | To change it                                                                                    |
-| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild.**                                                      |
-| **Generated** | `~/.config/git/config`                                                     | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                |
-| **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
+| Mode          | Used for                                                                                                                     | To change it                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Linked**    | wezterm, neovim, herdr, pi's `AGENTS.md`, skills                                                                             | Edit the file in the repo. **No rebuild.**                                                      |
+| **Generated** | `~/.config/git/config` from `modules/home/home.nix`; `~/.pi/agent/settings.json`, `~/firstmate/config/*` from `personal.nix` | Edit the module or `personal.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)           |
+| **Seeded**    | VS Code `settings.json`                                                                                                      | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
 
 VS Code is the odd one out because its atomic saves cannot write through a link into the read-only Nix store. See [ADR-0008](../adr/0008-vscode-owns-its-settings.md).
 
@@ -75,7 +75,7 @@ nix run .#check -- --staged  # changed files, what the hook runs
 | I want to...                                                                                 | Do this                                                                                                                                                                                |
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Apply a change to `modules/home/home.nix`, `modules/darwin/configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                                          |
-| Change wezterm, neovim, herdr, pi or skill configs                                           | Edit the file under `home/`. No rebuild                                                                                                                                                |
+| Change wezterm, neovim, herdr, pi's `AGENTS.md` or skill configs                             | Edit the file under `home/`. No rebuild                                                                                                                                                |
 | Change the default model                                                                     | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                                          |
 | Change VS Code settings                                                                      | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                               |
 | Change git config                                                                            | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                       |

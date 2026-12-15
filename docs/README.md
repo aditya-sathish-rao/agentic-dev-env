@@ -451,8 +451,10 @@ What the definition and the two host services guarantee, and what each gate re-p
   [the pinned broker ruleset](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/verify/gates/broker-ruleset.json)
   is that backstop: a repository ruleset requiring one approving review, a fresh approval
   after the last push, resolved threads, and no force-push or deletion, with an empty
-  `bypass_actors` list so the App is not exempt. Apply it with
-  by applying that file to the repository; the new CLI has no ruleset-application command.
+  `bypass_actors` list so the App is not exempt. Apply it with `gh api`, once per repository;
+  the new CLI has no ruleset-application command. The commands, the readback and what the
+  review count does to a repository with one collaborator are in
+  [the agent crew guide](guides/crew.md#protecting-the-default-branch).
   The gate fails, naming the ruleset, when it is missing. Binding a token to the task
   that asked is the one 3b item left: it needs the spawn path that moves in with phase 4,
   which is what knows each task's repository.

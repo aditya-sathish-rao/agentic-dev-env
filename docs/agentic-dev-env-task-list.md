@@ -341,6 +341,13 @@ git -C ~/firstmate remote -v
 gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset.json
 ```
 
+**Applied 2026-12-15:** the `crew-gate: human merge only` ruleset is active on `crew-sandbox`
+and `career-pilot`, and the default branch of each reads back as `pull_request`,
+`non_fast_forward` and `deletion`. The App's permission set and its repository access are App
+settings with no API behind them, so they remain captain steps and this item stays open: the
+installation is still scoped to all repositories rather than named ones. Both console screens
+and the command-line readback are in [the crew guide](guides/crew.md#the-github-app).
+
 ---
 
 ## C. Verification on the mini (needs the hardware)

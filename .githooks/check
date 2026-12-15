@@ -239,6 +239,12 @@ if [[ "$mode" == all ]]; then
   # test needs no VM, no services and no Tailscale.
   "$root/tests/verify-mini.test.sh"
 
+  # A known-good tag is worth something only if it is created after both checks
+  # passed, so prove the refusals and the message it leaves behind here. The
+  # checks and the repository are stubs and a scratch checkout, so the test
+  # needs no passing machine and creates no tag in this one.
+  "$root/tests/tag-known-good.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
     # shellcheck source=/dev/null
     source "$root/identity-guard.sh"

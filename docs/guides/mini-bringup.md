@@ -73,6 +73,43 @@ it when the vault will not hand over the model key, and the FAIL line carries th
 reason instead of treating the absence as a script bug. That is the vault-key gap, held open by
 task A6 in the task list; this command reports it and never attempts an approval itself.
 
+## Known-good tags
+
+Once a run of the health check and the full gate (`nix run .#check -- --all`) both pass, one
+command records that moment on that machine:
+
+```bash
+nix run .#tag-known-good -- --mini
+```
+
+It creates the annotated tag `known-good-mini-YYYYMMDD` on the checked-out commit. The message
+carries the commit, the machine, both commands and the exit status each returned, so a later
+failure has something real to be compared against instead of a memory. It runs both checks
+itself, health check first: when that fails the gate is not started, because nothing about it
+could change the verdict. A caller that has just run both may hand over their exit codes
+instead, with `--verify-mini-status <code> --check-status <code>`, and the message then says the
+outcomes were supplied, not re-run. A checkout with modified tracked files is refused, because
+the checks run on the working tree while the tag names a commit.
+
+The tag stays local to that checkout and is never pushed. It is evidence about this machine at
+one moment - running services, a joined tailnet node, a live guest - and none of that follows
+from the commit, so a pushed tag would claim, for every clone and every other machine, something
+only this machine ever saw. When a shared rollback target is wanted, publish the one tag
+deliberately:
+
+```bash
+git push origin known-good-mini-YYYYMMDD
+```
+
+Running it again on the same day and commit is a no-op; the same day on a different commit is
+refused rather than replacing the earlier evidence, so superseding one means deleting it first
+with `git tag -d`.
+
+The mini does not pass today: `nix run .#verify-mini` fails there, because the vault cannot hand
+the model key to the gateway while nobody approves it and no guest exists yet. A real run
+therefore refuses at the health check and tags nothing, which is the correct outcome - the tag
+becomes possible after C2.
+
 ## Where the rest of the bring-up lives
 
 The bring-up is being built as real runs, not as prose, so the remaining steps are the open gates
@@ -81,7 +118,7 @@ this guide can claim is proven:
 
 - **C2**: reboot with no display and nobody logging in, then confirm the health check passes over
   Tailscale, including that the gateway has its key and the broker has its App key. This needs
-  the vault secrets saved (A6).
+  the vault secrets saved (A6), and the known-good tag above is the record of that pass.
 - **C3**: join with a tagged, least-privilege Tailscale identity and confirm key-only SSH
   survives a reboot.
 - **C4**: power-cut recovery, and one use of the break-glass path that does not depend on the

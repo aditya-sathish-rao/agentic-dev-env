@@ -43,14 +43,13 @@ flowchart TD
     D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run nix run .#rebuild when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
-    E --> F["3. Open a new terminal"]
-    F --> G["4. Install companion CLIs<br/>npm and installer scripts"]
-    G --> H["5. Automic Vault manual steps"]
-    H --> I["6. Run mate"]
-    I --> J{"Any MISSING: lines?"}
-    J -- "yes" --> J1["Approve the install or upgrade it offers"]
-    J1 --> I
-    J -- "no" --> K(["Ready"])
+    E --> F["3. Open a new terminal<br/>and check the crew's tools"]
+    F --> G["4. Automic Vault manual steps"]
+    G --> H["5. Run mate"]
+    H --> I{"Any MISSING: lines?"}
+    I -- "yes" --> I1["Run nix run .#rebuild"]
+    I1 --> H
+    I -- "no" --> K(["Ready"])
 ```
 
 ## Step 1: clone this repo and set your values
@@ -82,20 +81,22 @@ Run one from anywhere inside the clone, and put its own arguments after `--`, wh
 
 The rebuild is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `nix run .#rebuild` is right on the Mac you sit at; on the mini, pass `--mini` after `--`. It installs Determinate Nix when the machine has none, then clones [firstmate](https://github.com/kunchenguid/firstmate) from `personal.nix`'s `firstmate.fork` to `~/firstmate` over HTTPS, adds upstream as a second remote and pins the clone to `home/firstmate/expected-commit`. Only then does it build and activate, so a fresh machine never needs a manual clone first. After that first clone the tree is firstmate's own: `/updatefirstmate` is what moves it. See [How a rebuild works](#how-a-rebuild-works) for the rest. When it finishes, **open a new terminal**.
 
-## Step 3: install the companion CLIs (manual, once)
+## Step 3: check the crew's tools
 
-Firstmate's helper CLIs are not in nixpkgs, so they come from their own installers. This machine runs gh-axi 0.1.51, chrome-devtools-axi 0.1.46, tasks-axi 0.2.6, quota-axi 0.1.69, lavish-axi 0.1.97, treehouse 3.1.8 and no-mistakes v1.106.1.
+Nothing to install. The rebuild already installed the crew's CLIs from Nix: the five `-axi`
+CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`, herdr, graphify and the `nodejs_24`
+they run on, all pinned in [`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix). Check
+they resolve into your profile:
 
 ```bash
-npm install -g gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
-gh-axi setup hooks && chrome-devtools-axi setup hooks && lavish-axi setup hooks
-curl -fsSL https://kunchenguid.github.io/treehouse/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh
+for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi treehouse no-mistakes; do
+  printf '%s\t%s\n' "$t" "$(command -v "$t")"
+done
 ```
 
-`~/.local/bin` is already on `PATH`, so the treehouse and no-mistakes installers write there instead of asking to `sudo` into `/usr/local/bin`.
-
-The three `setup hooks` lines install SessionStart hooks for Claude Code, Codex, OpenCode and Copilot CLI. Pi is not one of those targets, so they do not reach the first mate. It gets the same guidance from the `lavish` skill under `~/.agents/skills` and by calling the `-axi` CLIs directly. Keep those lines only if you also run one of those harnesses.
+Every path should sit under `/etc/profiles/per-user/<user>/bin`. Bumping a version, the
+`-axi setup hooks` lines that are no longer part of setup, and removing copies left by the old
+installers are all in [the crew guide](crew.md#the-crews-tools).
 
 ## Step 4: Automic Vault manual steps (once per Mac)
 
@@ -149,13 +150,15 @@ These are the steps Automic Vault only lets a human do. They are not automated.
 mate
 ```
 
-The first launch reports anything still missing as `MISSING:` and asks before installing or upgrading it.
+`mate` starts the first mate with the model key injected for that process only. If it reports
+anything as `MISSING:`, a crew tool is not resolving from the profile: run `nix run .#rebuild`
+and check the paths in [Step 3](#step-3-check-the-crews-tools).
 
 ## Setup checklist
 
 - [ ] `personal.nix` created from the example, with `firstmate.fork` set
 - [ ] `nix run .#rebuild` completed, or `./rebuild.sh` on a Mac that had no nix (Nix installed, firstmate cloned), and a new terminal opened
-- [ ] companion CLIs installed
+- [ ] crew tools resolve under `/etc/profiles/per-user/<user>/bin`
 - [ ] Automic Vault running, `av` installed
 - [ ] `MODEL_API_KEY` saved and the launcher allowed
 - [ ] `av doctor gh` healthy

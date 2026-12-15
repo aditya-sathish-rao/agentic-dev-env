@@ -51,7 +51,13 @@ sequenceDiagram
 
 Key things this shows:
 
-- The **first mate** gets its key from `mate`. **Crewmates** get theirs from the `pi` wrapper, because herdr's server never saw the key. Each worker holds it only while it runs, and if `av` fails the launch stops instead of running signed out.
+- The **first mate** gets its key from `mate`. **Crewmates** get theirs from the `pi` wrapper,
+  because herdr's server never saw the key. The wrapper reads the secret's name from
+  `~/.config/agentic-dev-env/model-key-secret` (generated from `personal.nix`) and re-runs
+  itself under `av inject`, so each worker holds the key only while it runs, and if `av` fails
+  the launch stops instead of running signed out. Probes that cannot use a key (`--help`,
+  `--version`, `--list-models`, `auth`, `update`) pass straight through, so firstmate's version
+  detection never waits on a vault approval.
 - Fleet polling never reaches a model. A bash watcher blocks on herdr's event stream, absorbs benign wake-ups itself, and wakes the supervision branch only for a real transition or decision.
 
 ## Model and effort settings
@@ -81,14 +87,256 @@ flowchart LR
 
 | Automated by `nix run .#rebuild`                                                                                 | Manual, once                         |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Determinate Nix, then the firstmate clone from `personal.nix`'s fork, pinned to `home/firstmate/expected-commit` | Install the companion CLIs           |
-| `pi` from the flake input                                                                                        | Store the key and allow the launcher |
-| herdr from the pinned crew-tools set                                                                             | Harden `gh`                          |
-| Generated model files (`settings.json`, `crew-dispatch.json`, supervision pins) and the `AGENTS.md` link         | Encrypt the SSH key                  |
+| Determinate Nix, then the firstmate clone from `personal.nix`'s fork, pinned to `home/firstmate/expected-commit` | Store the key and allow the launcher |
+| `pi` from the flake input                                                                                        | Harden `gh`                          |
+| herdr and the rest of the crew tools, pinned in `nix/crew-tools`                                                 | Encrypt the SSH key                  |
+| Generated model files (`settings.json`, `crew-dispatch.json`, supervision pins) and the `AGENTS.md` link         |                                      |
 | `~/.local/bin` on `PATH`                                                                                         |                                      |
 | The `mate` alias in `.zshrc`                                                                                     |                                      |
 
 Homebrew no longer prunes, so the `claude-code` cask from the old harness survives a rebuild. Run `brew uninstall --cask claude-code` once. The `opencode` package needs nothing, because it came from nix and activation replaces the profile.
+
+## The crew's tools
+
+Every tool binary is a Nix derivation; firstmate is the one mutable tree. The record is
+[ADR-0009](../adr/0009-crew-tooling-is-nix-owned.md).
+
+- **One data file.** [`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix) holds a version
+  and hash per artifact: the five `-axi` CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`,
+  herdr, graphify, and `nodejs_24`, the one runtime they all run on.
+- **Built, not installed.** npm CLIs are built from the published tarball with no registry
+  access at build or run time; the two release binaries are fetched by per-system hash from
+  their published `checksums.txt`. Nothing runs `npm install -g` or `curl | sh`.
+- **The daemon moves with them.** `no-mistakes` is declared as a `launchd.agents` entry that
+  points at the store binary, so bumping the tool moves its daemon too.
+
+### Bumping a crew tool
+
+Do not edit `pins.nix` by hand. Run the one writer:
+
+```sh
+nix run .#update-pins -- gh-axi 0.1.52   # or with no version, the latest that passes
+```
+
+It refuses a version published less than 14 days ago, cross-checks the release assets against
+the publisher's own `checksums.txt` where one exists, audits the npm signatures for the lock it
+generates, prints the lock diff, and refetches both hashes. A python tool pinned from its GitHub
+tag has no `checksums.txt`; its tag is checked against the PyPI index instead. Review the diff,
+then `nix run .#check` and `nix run .#rebuild`.
+
+`treehouse update`, `no-mistakes update` and the `-axi` update subcommands try to replace their
+own read-only store binary and fail. The bump path is the command above.
+
+The three `-axi setup hooks` lines are not part of setup: they install SessionStart hooks for
+Claude Code, Codex, OpenCode and Copilot CLI, and pi reads skills instead, getting the same
+guidance from the `lavish` skill under `~/.agents/skills`. Run them by hand only if you also
+drive one of those harnesses.
+
+If `mate` still reports anything as `MISSING:`, that line is upstream text from
+`~/firstmate/bin/fm-bootstrap.sh`: the fix is `nix run .#rebuild`, not the npm or curl command it
+suggests.
+
+<details>
+<summary>Removing the old installer copies, after a soak</summary>
+
+A machine that predates the Nix-owned tools keeps copies in `~/.local/bin` and
+`/opt/homebrew/bin`, where they shadow the pinned ones. Deletion is deliberately separate from
+the switch. Once `command -v` has been returning profile paths for a week:
+
+```sh
+npm uninstall -g gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
+rm -f ~/.local/bin/treehouse ~/.local/bin/no-mistakes
+rm -rf ~/.no-mistakes/bin
+```
+
+Then confirm every tool resolves under `/etc/profiles/per-user/<user>/bin`:
+
+```sh
+for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi treehouse no-mistakes; do
+  printf '%s\t%s\n' "$t" "$(command -v "$t")"
+done
+```
+
+The daemon's own state in `~/.no-mistakes` is untouched by all three commands.
+
+</details>
+
+### The one mutable tree: firstmate
+
+firstmate is the one tree this repo does not own outright. It clones from
+`personal.nix`'s `firstmate.fork` with upstream as a second remote, and then it updates itself
+with `/updatefirstmate`; a rebuild reports an existing checkout's HEAD against
+`home/firstmate/expected-commit` and never moves it. A firstmate bump is a review, not a
+fetch: read the upstream diff, merge it into the fork, then update `expected-commit`.
+
+## Where the crew runs
+
+Worktrees isolate git state, not authority. A crewmate runs as you: your files, your `gh` token,
+your network. The `vm` target is the one thing that changes that, and which targets a machine
+offers is `crew.targets` in its host file.
+
+- **`host`**: the crew runs in the operator's own macOS account. **No boundary.** Accepted on
+  the mini, a dedicated machine whose credentials are scoped to it
+  ([ADR-0011](../adr/0011-mini-host-lane-is-trusted.md)).
+- **`vm`**: the crew runs in the Lima guest as `agent`, and the guest kernel, its nftables rules
+  and the host proxy are the boundary ([ADR-0010](../adr/0010-crew-runs-in-one-vm.md)).
+
+[`crew-sandbox`](https://github.com/aditya-sathish-rao/crew-sandbox) defines that VM: Lima on
+Apple's `vz` driver, Ubuntu 26.04 LTS pinned by image digest. This flake consumes its CLI and
+guest/host modules; the guest fleet is passed from this repository. The proxy and broker run as
+launchd user agents after the Darwin configuration is activated.
+
+```mermaid
+flowchart LR
+    subgraph GUEST["Guest: the crew works here"]
+        CM["agent account<br/>herdr, first mate,<br/>crewmates, worktrees"]
+    end
+    subgraph HOST["Host: keys, and the only way out"]
+        GX["egress proxy 3128<br/>model gateway 3130"]
+        BR["token broker"]
+        V[("Automic Vault")]
+    end
+    NET["allowlisted hosts<br/>443 and 80"]
+    GH["GitHub<br/>one repo from<br/>the allowlist"]
+
+    CM -- "CONNECT, and /model" --> GX
+    GX -- "allowlisted" --> NET
+    GX -. "everything else" .-> X(("refused"))
+    V --> GX
+    V --> BR
+    CM -- "one task, one token" --> BR
+    BR -- "one repo, one PR" --> GH
+```
+
+The guest has no host `$HOME` mount, no agent forwarding, and nothing it listens on reaches the
+host. The one deliberate exception is a workspace: `run --workspace DIR` exposes exactly that
+directory, read-only unless `--writable` is passed, and a path that is, contains or sits inside
+the home directory, `~/.ssh`, `~/.aws`, Lima's instance store or `/` is refused. `--writable` is
+a host code execution path, not a convenience: a crewmate that can write a git hook, git config,
+a `Makefile` or an `.envrc` gets code running on the host the next time git or make runs there.
+
+Run these from the host:
+
+```sh
+nix run .#crew-sandbox -- up               # create it on first use, then start it
+nix run .#crew-sandbox -- run -- <command> # run a command as agent in the guest
+nix run .#crew-sandbox -- check guest      # verify the guest boundary
+nix run .#crew-sandbox -- check root       # no root, no writable firewall
+nix run .#crew-sandbox -- check proxy      # the name-checked egress proxy
+nix run .#crew-sandbox -- check model      # the model key stays on the host
+nix run .#crew-sandbox -- check toolchain  # the guest's tools
+nix run .#crew-sandbox -- check broker     # one repo, one token, revocable
+nix run .#crew-sandbox -- check redteam    # the adversarial transcript
+nix run .#crew-sandbox -- check all --expected-tools "pi gh" \
+  --model-upstream https://api.example.com --model-key-env MODEL_API_KEY \
+  --app-id 5853565 --other-repo aditya-sathish-rao/agentic-dev-env
+nix run .#crew-sandbox -- down              # stop the VM and revoke broker tokens
+nix run .#crew-sandbox -- destroy           # delete the guest and its disk
+```
+
+The CLI has no `shell`, `apply` or `kill` subcommands: use `run -- <command>` for guest commands,
+and follow the upstream README's guest-configuration steps.
+
+What the definition and the two host services guarantee, and what each gate re-proves:
+
+- **Nothing from `$HOME` is mounted, and nothing the guest listens on reaches the host.**
+  `mounts: []`, no agent forwarding, and an `ignore` port-forward rule over the whole range.
+  That rule is not decoration: `portForwards: []` does **not** disable Lima's forwarding. The
+  host agent always appends a fallback that publishes every listener inside the guest on the
+  host's own `127.0.0.1`, on the same port, for TCP and UDP alike, and it dials the guest
+  through the guest agent rather than the network, so the guest's input chain never sees the
+  connection - any crewmate could have put a service on the operator's loopback with one
+  command. `check guest` starts a listener as `agent`, bound both to `0.0.0.0` and to
+  `127.0.0.1`, and fails if the host loopback answers. The only host-to-guest channel left is
+  SSH, which `limactl shell` uses.
+- **Agents get no root.** `agent` is created without sudo and in no privileged group, so
+  `sudo -n true`, `nft flush ruleset` and writing `/etc/nftables.conf` all fail.
+- **Egress is default-deny, and one allowlist wide.** One root-owned nftables table drops
+  everything except SSH from the host subnet and one port on the host. That port is
+  `crew-sandbox proxy`: a CONNECT proxy holding no credentials, which refuses any destination
+  [the pinned egress allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/egress-allow.example)
+  does not name, and allows exactly two shapes of traffic to a named host: a TLS tunnel on 443
+  and a plain request on 80. DNS is closed with the rest of the internet rather than left open as
+  a covert channel. The proxy binds `127.0.0.1`, which the guest reaches at `192.168.5.2`
+  because Lima forwards loopback to the guest's gateway, so nothing is exposed to the LAN.
+- **The allowlist names hosts, and the proxy enforces the name.** An allowlisted destination is
+  not enough on its own, because one CDN address can serve thousands of unrelated sites. So
+  over plain HTTP the proxy discards the guest's `Host` and sets it from the destination, and
+  over TLS it reads the server name out of the ClientHello and refuses a tunnel whose SNI is not
+  the name that was allowed; `CONNECT` is refused on port 80, where that check cannot see
+  anything. A wildcard entry therefore grants the subdomains it names and nothing else.
+  `check proxy` proves both halves against a host that is off the allowlist and shares a CDN
+  address with one that is on it, and `proxy.mjs --selftest` proves the parser without a
+  network. The residual limit is honest: TLS content is opaque to a CONNECT proxy, so the
+  guarantee is that a guest can only reach allowlisted _hostnames_, not that it can only send
+  them ordinary traffic. A client that skips certificate validation can present an allowed SNI
+  and a different inner `Host`; closing that would require terminating TLS inside the proxy,
+  which the model gateway exists to avoid.
+- **No agent holds the model key.** pi 1.5.2 can point a built-in provider at another endpoint
+  through `models.json`, so the guest does not need a TLS-terminating proxy. Its configured
+  provider points at `http://host.lima.internal:3130/model`, a gateway route beside the host
+  proxy. The guest presents a random token created inside the VM (`/etc/crew-model-token`), and
+  only the host proxy process ever holds the real `MODEL_API_KEY`, injected from the vault when
+  the host proxy agent starts. The gateway strips the guest's `Authorization` header, adds the
+  real one, forwards only `GET /models` and `POST /chat/completions` to the upstream set in
+  `crew-sandbox.nix`, and refuses the route when either half is missing. `check model` proves a
+  request without the token is refused, a request with it reaches the API, and no environment
+  value in the guest is the real key.
+
+  Both halves come from `personal.nix`: `modules/darwin/crew-sandbox.nix` passes `model.upstream`
+  and `model.keySecret` to the host services, and `modules/guest/guest-pi.nix` renders the
+  guest's `models.json` and `settings.json` from `model.provider`, `model.name` and
+  `model.thinkingLevel`. `checks.aarch64-darwin.crew-sandbox-model-wiring` reads the settled
+  values from both and fails when they disagree, so the two cannot drift apart again. The
+  upstream must be the provider's OpenAI-compatible base, because the gateway appends
+  `/chat/completions` to whatever base it is given: OpenRouter needs the trailing `/api/v1`,
+  DeepSeek's `https://api.deepseek.com` does not.
+
+  The broker's policy comes from `personal.nix` too: `modules/darwin/crew-sandbox.nix` passes
+  `githubApp.repos` as the `--repos-allow` file and `githubApp.installationId` as
+  `--installation`, so the broker never falls back to the example `crew-broker` compiled into
+  the binary. The same check fails while that allowlist is empty, still that example, or not a
+  list of `owner/name` entries.
+
+- **No agent holds a GitHub credential.** `crew-sandbox broker` mints one App installation token
+  per task, for one repository from the allowlist in `personal.nix`'s `githubApp.repos`, with
+  `contents` and `pull_requests` only. GitHub refuses a token for anything outside the App's
+  installation, so the scope survives a compromised caller. The App private key stays in the
+  vault and is injected at start with `av inject`, never written to disk. `check broker` runs on
+  the host without the VM. It asserts two opposite things, and both must hold: the token
+  **can** create an `agent/gate-*` branch and write to it, and the **default branch refuses**
+  the same token. The second half is the point. A `contents: write` token that could write the
+  default branch could also merge its own pull request, so the human-merge backstop would not
+  exist. [The pinned broker ruleset](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/verify/gates/broker-ruleset.json)
+  is that backstop: a repository ruleset requiring one approving review, a fresh approval after
+  the last push, resolved threads, and no force-push or deletion, with an empty
+  `bypass_actors` list so the App is not exempt. The CLI has no ruleset-application command, so
+  the file goes into the repository by hand, and the gate fails, naming the ruleset, when it is
+  missing. Binding a token to the task that asked is the one 3b item left:
+  it needs the spawn path that moves in with phase 4, which is what knows each task's repository.
+- **A kill switch stops, then revokes.** `crew-sandbox down` stops the VM first and only then
+  asks a running broker to revoke every token it issued. The order is the point: while the
+  broker is unauthenticated (C1), revoking first leaves a window where a crewmate mints a fresh
+  token after the sweep and outlives it. With the guest down nothing can ask, so the revoke
+  sweeps a set that can no longer grow. A failed stop does not skip the revoke: the failure is
+  reported, the revoke still runs, and the command exits non-zero because either half alone
+  leaves a credential alive. Tokens are kept in the broker's memory only, so a broker restart
+  also strands them.
+- **Bootstrap cannot reopen any of it.** Lima re-runs provision scripts on every boot, so the
+  script touches `/etc/crew-provisioned` and exits early next time, when there is no network
+  left to install from.
+
+The VM is replaced, not patched: change its definition in the pinned `crew-sandbox` input, then
+`destroy` and `up`, and run the gate against the new one. `crew-sandbox` is deliberately not in
+`home.packages`, so it never lands on an agent's `PATH`. The host proxy and broker run as
+launchd user agents; the gates start temporary services only where required and stop the
+services they started.
+
+`check all` runs every phase in one process, which is the only way to catch a boundary
+that holds in isolation and fails in combination. It also runs the allowlist assertions against
+the keyed proxy, so `check model` cannot report a key that stays home while the allowlist is
+wrong. The gate stages its scripts in `/run/crew-gate`, a root-owned directory on tmpfs that
+`agent` cannot write; a failed copy is reported as tampering rather than as an rsync error.
 
 ## Global instructions and skills
 

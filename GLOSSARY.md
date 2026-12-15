@@ -240,7 +240,7 @@ A git feature giving an extra working directory for the same repository. Each cr
 
 ### companion CLIs
 
-Helper tools firstmate expects: `gh-axi`, `chrome-devtools-axi`, `tasks-axi`, `quota-axi`, `lavish-axi`, `treehouse`, `no-mistakes`. They are not in nixpkgs, so each is installed once by its own installer. `mate` reports any that are missing as `MISSING:`.
+Helper tools firstmate expects: `gh-axi`, `chrome-devtools-axi`, `tasks-axi`, `quota-axi`, `lavish-axi`, `treehouse`, `no-mistakes`. They are not in nixpkgs, so this repo builds each from its published artifact and pins it in [`nix/crew-tools/pins.nix`](nix/crew-tools/pins.nix); a rebuild installs them. See [the crew guide](docs/guides/crew.md#the-crews-tools).
 
 ### AGENTS.md
 
@@ -267,7 +267,7 @@ flowchart LR
     end
 
     subgraph HOST["Host: macOS"]
-        PX["egress proxy<br/>+ model gateway<br/>192.168.5.2:3128"]
+        PX["egress proxy 3128<br/>+ model gateway 3130<br/>at 192.168.5.2"]
         BK["token broker"]
         V[("Vault<br/>GitHub App key")]
     end
@@ -297,11 +297,11 @@ The `agent` Linux user inside the crew VM. Commands run through `crew-sandbox ru
 
 ### egress proxy
 
-`crew-sandbox proxy`, a CONNECT proxy on the host that the guest reaches at `192.168.5.2:3128`. It holds no credentials for the allowlist route and terminates no TLS; it allows the hosts in `egress-allow` on ports 443 and 80 and refuses everything else. It is the guest's only way out. The same listener also carries the [model gateway](#model-gateway), the one route that holds a credential.
+`crew-sandbox proxy`, a CONNECT proxy on the host that the guest reaches at `192.168.5.2:3128`. It holds no credentials for the allowlist route and terminates no TLS; it allows the hosts in `egress-allow` on ports 443 and 80 and refuses everything else. It is the guest's only way out. Beside it, on port 3130, the same host process carries the [model gateway](#model-gateway), the one route that holds a credential.
 
 ### model gateway
 
-The `/model` route on the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3128/model` through `guest/models.json`; the gateway checks the token in `/etc/crew-model-token`, replaces it with the real `MODEL_API_KEY` that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` overrides the guest's `models.json` and `settings.json` from [personal.nix](#personalnix), and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
+The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through `guest/models.json`; the gateway checks the token in `/etc/crew-model-token`, replaces it with the real `MODEL_API_KEY` that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` overrides the guest's `models.json` and `settings.json` from [personal.nix](#personalnix), and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
 
 ### token broker
 

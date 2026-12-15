@@ -357,6 +357,10 @@ gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset
   `jq`. The lines, and the reasons the checks are shaped this way, are in
   [the bring-up guide](guides/mini-bringup.md#the-health-check). The pseudo code below is kept
   only to show what the real script replaced.
+- **Extended 2026-12-15:** Remote Login and Screen Sharing, the machine's two remote-access
+  doors, are declared in `modules/darwin/remote-access.nix` and checked against
+  `/etc/remote-access.conf`, so neither can change without a failing line. See
+  [ADR-0018](adr/0018-remote-access-is-declared-and-checked.md).
 
 ```bash
 # pseudo, superseded by scripts/verify-mini.sh

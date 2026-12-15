@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-30
 - Amends: [ADR-0010](0010-crew-runs-in-one-vm.md)
+- Amended by: [ADR-0018](0018-remote-access-is-declared-and-checked.md)
 
 ## Context
 
@@ -46,8 +47,9 @@ Two facts about the mini's machine state are part of this acceptance:
   and every credential on it. That is accepted because the mini holds no personal data.
 - Remote Login is declared: `mini.nix` gives the headless module the operator's SSH key, and
   the module enables key-only sshd, so a rebuild re-establishes it. Screen Sharing is enabled
-  on the machine by hand; Nix does not manage it, and this repo adds no option or declaration
-  for it.
+  on the machine by hand; Nix does not manage it. Both doors are now declared as machine state
+  and checked by the health command, so key-only SSH is not read as the only way in:
+  [ADR-0018](0018-remote-access-is-declared-and-checked.md).
 
 ## Consequences
 

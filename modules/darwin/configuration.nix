@@ -15,6 +15,11 @@ let
   '';
 in
 {
+  # How this machine can be reached is part of what it declares, shared by every
+  # Mac here so a door cannot be opened without a declaration the health command
+  # reads. Both doors default to closed. See ADR-0018.
+  imports = [ ./remote-access.nix ];
+
   # Determinate already manages the Nix daemon, so nix-darwin shouldn't.
   nix.enable = false;
 

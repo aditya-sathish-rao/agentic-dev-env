@@ -19,6 +19,12 @@ machine that does not exist yet is [adding a machine](add-a-machine.md).
 - **Both crew targets.** `crew.targets = [ "host" "vm" ]`: the host crew runs in the operator's
   account, and the Lima guest supplies the boundary for work placed in it. The primary Mac runs
   `[ "host" ]` only. See [crew-targets.nix](../../modules/darwin/crew-targets.nix).
+- **Two ways in, both declared.** Key-only SSH, from the headless layer, and Screen Sharing,
+  switched on by hand as the recovery path. Screen Sharing authenticates with the operator
+  account's password, so key-only SSH is not the machine's only way in. Both doors are declared in
+  [remote-access.nix](../../modules/darwin/remote-access.nix) with the mini's values in this host
+  file, and the health check fails if either changes. See
+  [ADR-0018](../adr/0018-remote-access-is-declared-and-checked.md).
 - **No editor.** The VS Code cask and its home module are primary-only, because the mini has
   nobody looking at a screen.
 
@@ -59,6 +65,14 @@ The checks, in the order they print:
   (`/etc/ssh/sshd_config.d/000-headless.conf`). `sshd -T` needs root and a password here, so the
   check reads the configuration instead. If that file cannot be read without privileges the line
   is `SKIP` with the reason.
+- **remote login** and **screen sharing**, one line per door, read from `/etc/remote-access.conf`
+  because macOS keeps each door as a launchd job in the system domain: `launchctl print
+system/<job>` answers a normal account, with exit 0 and the job's block when the door is open
+  and `Could not find service` when it is shut. A door that disagrees with the declaration fails
+  in either direction, and a machine that has not been rebuilt since the declaration landed
+  fails because it cannot state how it is reached. Nix declares these doors and does not switch
+  them, so a rebuild onto a machine whose Screen Sharing was switched off reports FAIL here
+  instead of a healthy machine with one way in.
 - **auto-login user**, because the proxy and broker are launchd user agents and start with a GUI
   login. A user that is not a local account fails the check too.
 - **proxy listening on 3128**, **model gateway listening on 3130** and **broker listening on

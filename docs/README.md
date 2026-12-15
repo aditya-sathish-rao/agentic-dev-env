@@ -1,8 +1,8 @@
 # docs
 
 The front door of this repository is [README.md](../README.md). This page only indexes this
-directory: each topic has exactly one owner, and that owner is a guide, not a second account of
-the whole repository.
+directory: each topic has exactly one owner page, either a guide or the single page that owns
+that one subject, never a second account of the whole repository.
 
 | Here                                                         | It is                                                                             |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -14,8 +14,10 @@ the whole repository.
 | [graphify-plan.md](graphify-plan.md)                         | the plan for the code graph                                                       |
 | [security-review.md](security-review.md)                     | a dated review of one machine's security posture: findings recorded, none applied |
 
-If a page here and a guide disagree, the guide is the one to fix. The previous long version of
-this page is in git history, and everything it said now lives in the guide that owns it:
-setup in [the setup guide](guides/setup.md), the crew and its sandbox in
+When a dated page here (a review, a plan, an old status note) disagrees with a guide, the guide
+is right for current behaviour and the dated page is the one to correct or mark historical;
+never edit a guide to match an older page. The previous long version of this page is in git
+history, and everything it said now lives in the guide that owns it: setup in
+[the setup guide](guides/setup.md), the crew and its sandbox in
 [the crew guide](guides/crew.md), secrets in [the secrets guide](guides/secrets.md), and checks,
 config delivery and the daily changes in [day to day](guides/day-to-day.md).

@@ -247,11 +247,14 @@ nix run .#crew-sandbox -- check toolchain  # the guest's tools
 nix run .#crew-sandbox -- check broker     # one repo, one token, revocable
 nix run .#crew-sandbox -- check redteam    # the adversarial transcript
 nix run .#crew-sandbox -- check all --expected-tools "pi gh" \
-  --model-upstream https://api.example.com --model-key-env MODEL_API_KEY \
-  --app-id 5853565 --other-repo aditya-sathish-rao/agentic-dev-env
+  --model-upstream <model.upstream> --model-key-env <model.keySecret> \
+  --app-id <githubApp.id> --other-repo <owner>/<name>
 nix run .#crew-sandbox -- down              # stop the VM and revoke broker tokens
 nix run .#crew-sandbox -- destroy           # delete the guest and its disk
 ```
+
+The `<...>` values are the ones you set in `personal.nix`, and `--other-repo` is a second
+repository your App is installed on, which is what proves the broker's scoping.
 
 The host proxy and broker are launchd user agents, so on every machine that runs a crew they
 start at login and hold their ports: the proxy on `3128`, the model gateway it carries on `3130`,

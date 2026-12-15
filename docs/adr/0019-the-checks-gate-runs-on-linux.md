@@ -35,7 +35,11 @@ the change with no verdict at all."
 
 A gate whose failure mode is "no verdict" cannot be the gate. Every step of `checks` is
 format, lint, test or _evaluation_, and both Darwin configurations evaluate to text on any
-system, so the job does not need a Darwin builder to produce a verdict.
+system, so the job does not need a Darwin builder to produce a verdict. One thing did stop
+that from being true the first time the job ran on Linux: `modules/darwin/configuration.nix`
+sets `nixpkgs.hostPlatform` to the platform of the machine evaluating it, so on the runner
+the Mac's configuration was evaluated as a Linux-shaped stand-in of itself and nix-darwin's
+Homebrew activation refused `mas`, a Darwin-only package.
 
 ## Decision
 
@@ -54,6 +58,13 @@ genuinely need a Darwin builder are named instead of hidden.**
   them with no Darwin builder in the closure; the message each row prints during a failure
   is stripped of store-path context so a Linux build never tries to realize a Darwin path
   to print a sentence about it.
+- `lib/target-system.nix` is the one place that decides which platform a Darwin
+  configuration is built for, and both users of `builtins.currentSystem` read it:
+  `nixpkgs.hostPlatform` in `modules/darwin/configuration.nix` and the pi package in
+  `lib/mk-darwin.nix`. Unset, it is the machine evaluating the flake, which is what a
+  rebuild has always meant. The hook sets `AGENTIC_DEV_ENV_HOST_PLATFORM=aarch64-darwin`
+  when it runs on a machine that is not Darwin, so the evaluation is the configuration the
+  Mac will run and not a Linux-shaped stand-in of it.
 - `graphify-grammars-load` stays Darwin-only. It is a build of the thing that breaks
   (ADR-0013), not a comparison of values, and the bug it covers is in the darwin wheels.
 - `tests/home-links.test.sh` stays in the hook but only runs on a Darwin machine. The hook
@@ -103,7 +114,11 @@ gives its own macOS build workflow, which is not a required check and says so.
 - `.github/workflows/checks.yml` is the required job, and its comments state what it does
   not cover.
 - `.githooks/check --all` is the same command locally and in CI; the Linux-only skip prints
-  a line naming the check it did not run.
+  a line naming the check it did not run, and the Linux-only platform override is what
+  makes the Darwin half of the same command mean the same thing there.
+- `nix run .#check` on a Mac runs with `AGENTIC_DEV_ENV_HOST_PLATFORM` unset, so the gate
+  and a rebuild agree on the platform. Set by hand on a Mac it would make a rebuild build
+  for a platform that machine is not, so the hook sets it and nothing else should.
 - `nix build .#checks.aarch64-darwin` and `nix build .#checks.aarch64-linux` build the same
   invariant rows, minus `graphify-grammars-load` on Linux.
 - `docs/guides/day-to-day.md` states what CI proves and what it leaves to a Mac.

@@ -85,7 +85,10 @@ hosted macOS job that cannot acquire a runner is held queued and then dropped, w
 a pull request red with no step run and no verdict - 34 runs did exactly that on 2026-12-15
 ([ADR-0019](../adr/0019-the-checks-gate-runs-on-linux.md)). Every step here is a format, a
 lint, a test or an _evaluation_, and both Darwin configurations evaluate to text on any
-system, so a Linux runner produces the same verdict in minutes.
+system, so a Linux runner produces the same verdict in minutes. The one thing that needs
+naming there is the platform: a Darwin configuration is built for the machine evaluating it
+(`lib/target-system.nix`), so the hook names `aarch64-darwin` when it is not running on a
+Mac.
 
 - **Proven on every pull request:** formatting and lint, doc links and repo paths, the
   identity, pi-key-name, rebuild, verify-mini and tag-known-good tests, the `home-links`

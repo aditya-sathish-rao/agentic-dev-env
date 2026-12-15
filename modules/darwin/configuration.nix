@@ -25,9 +25,11 @@ in
 
   nixpkgs = {
     config.allowUnfree = true;
-    # The flake is evaluated impurely (--impure), so this matches the machine it
-    # runs on: aarch64-darwin on Apple Silicon, x86_64-darwin on Intel.
-    hostPlatform = builtins.currentSystem;
+    # The flake is evaluated impurely (--impure), so by default this matches the
+    # machine it runs on: aarch64-darwin on Apple Silicon, x86_64-darwin on Intel. A
+    # gate on another system names the Darwin platform instead. See
+    # lib/target-system.nix.
+    hostPlatform = import ../../lib/target-system.nix;
   };
 
   fonts.packages = with pkgs; [

@@ -359,10 +359,11 @@ What the definition and the two host services guarantee, and what each gate re-p
   default branch could also merge its own pull request, so the human-merge backstop would not
   exist. [The pinned broker ruleset](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/verify/gates/broker-ruleset.json)
   is that backstop: a repository ruleset requiring one approving review, a fresh approval after
-  the last push, resolved threads, and no force-push or deletion, with an empty
-  `bypass_actors` list so the App is not exempt. Apply it with `gh api`, once per repository;
-  the CLI has no ruleset-application command. The commands, the readback and what the review
-  count does to a repository with one collaborator are in
+  the last push, resolved threads, and no force-push or deletion. Its only bypass actor is the
+  repository-admin role, so the App is not exempt and an agent token still cannot merge its own
+  pull request; the admin bypass exists for the solo maintainer, without whom one approving
+  review plus no bypass is a deadlock. Apply it with `gh api`, once per repository; the CLI has
+  no ruleset-application command. The commands and the readback are in
   [Protecting the default branch](#protecting-the-default-branch). The gate fails, naming the
   ruleset, when it is missing. Binding a token to the task that asked is the one 3b item left:
   it needs the spawn path that moves in with phase 4, which is what knows each task's repository.
@@ -444,13 +445,28 @@ GH_TOKEN=$token gh api /installation/repositories --jq '.repositories[].full_nam
 
 ### Protecting the default branch
 
-`contents: write` can push a branch, so without a ruleset the token can push the default branch too, and `pull_requests: write` can merge a pull request nobody else opened. The ruleset is the half of the backstop GitHub enforces on the App itself. crew-sandbox ships the file it expects, with an empty `bypass_actors` list so neither the App nor the repository admin is exempt, and `check broker` reads the applied rules back and fails, naming the file, when the `pull_request` rule is missing.
+`contents: write` can push a branch, so without a ruleset the token can push the default branch too, and `pull_requests: write` can merge a pull request nobody else opened. The ruleset is the half of the backstop GitHub enforces on the App itself. crew-sandbox ships the file it expects, and `check broker` reads the applied rules back and fails, naming the file, when the `pull_request` rule is missing. The applied ruleset differs from the shipped file in one place: `bypass_actors` names the repository-admin role (`actor_id` 5, `RepositoryRole`, `bypass_mode: always`) and nobody else. The App is not a repository admin, so the App token gets no bypass; the human account that owns the repository does.
+
+**The solo deadlock, named:** one approving review required, stale reviews dismissed on push, `bypass_actors: []`, and every branch pushed by the single account that owns the repository. GitHub never lets an author approve their own pull request, so no approval can ever exist and no merge can ever happen - the captain's pull requests included. That is not extra protection; it is a permanently unmergeable repository, and it is what the `crew-gate: human merge only` ruleset did to crew-sandbox and career-pilot when it was first applied with an empty bypass list. "Human merge only" with one human needs the human to be the bypass actor.
+
+**What a solo maintainer does:** keep the one-approving-review requirement (it is what stops an agent token merging its own pull request), patch the repository-admin bypass into the shipped file before applying it, and merge your own pull requests with the admin flag:
+
+```bash
+gh pr merge <number> --admin   # in the solo repository; the agent token cannot do this
+```
+
+Add a second reviewer instead and the bypass matters less; drop the review count to `0` and a `pull_requests: write` token can merge its own pull request, which is the hole the ruleset exists to close on App repositories. (agentic-dev-env itself runs `0` approvals, but no broker token reaches it.)
 
 ```bash
 repo=aditya-sathish-rao/crew-sandbox   # once per repository the App reaches
 gh api /repos/aditya-sathish-rao/crew-sandbox/contents/verify/gates/broker-ruleset.json \
   --jq .content | base64 -d > /tmp/broker-ruleset.json
-gh api -X POST "/repos/$repo/rulesets" --input /tmp/broker-ruleset.json
+jq '.bypass_actors = [{actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always"}]' \
+  /tmp/broker-ruleset.json > /tmp/broker-ruleset-solo.json
+# new repository ruleset:
+gh api -X POST "/repos/$repo/rulesets" --input /tmp/broker-ruleset-solo.json
+# existing `crew-gate: human merge only` ruleset (update in place, by its id):
+gh api -X PUT "/repos/$repo/rulesets/<ruleset-id>" --input /tmp/broker-ruleset-solo.json
 ```
 
 Read it back from the rules that apply to the branch, not from the request:
@@ -462,7 +478,7 @@ gh api "/repos/$repo/rules/branches/main" --jq '[.[].type]'
 
 The second call prints `pull_request`, `non_fast_forward` and `deletion` once the ruleset is active, and the rule condition is `~DEFAULT_BRANCH`, so it follows the repository if the branch is renamed. Keep `branches/main/protection` out of the readback: that endpoint reports the older classic protection only, so it answers 404 `Branch not protected` while a repository ruleset is active. A 404 there is not evidence that the branch is unprotected.
 
-The shipped file requires one approving review and a fresh approval after the last push. GitHub never lets an author approve their own pull request, so on a repository with one collaborator that approval cannot come from anywhere and every pull request waits, the captain's included. Either add a reviewer or drop `required_approving_review_count` to `0` in a copy of the file; agentic-dev-env runs the same ruleset with zero approvals for that reason. The count is also what binds the agents: with zero approvals the ruleset still refuses a direct write to the default branch, which is what `check broker` asserts, but a `pull_requests: write` token can then merge its own pull request.
+The readback must show all of: `enforcement: active`, `required_approving_review_count: 1` and `require_last_push_approval: true` in the `pull_request` rule, `bypass_actors` holding exactly the one `RepositoryRole` admin actor, and - when you read it with your own account - `current_user_can_bypass: always`. That last line is the proof the solo maintainer is not locked out. The bypass binds only the repository-admin role: a broker-minted App installation token is not a repository admin, has no bypass, and still cannot supply the approving review (nobody on the one account can approve their own pull request either), so agents open pull requests and stop there. If the readback shows `bypass_actors: []` with a review count of `1` on a one-account repository, the solo deadlock above is armed - fix the bypass before anyone needs to merge.
 
 ## Global instructions and skills
 

@@ -334,7 +334,9 @@ git -C ~/firstmate remote -v
   `verify/gates/broker-ruleset.json`
 - **Size:** S (manual)
 - **Done when:** the App is installed on named repos only, with contents and pull-request
-  permissions; each repo's default branch requires a PR with no bypass; the broker gate passes.
+  permissions; each repo's default branch requires a PR and one approving review with no bypass
+  for the App token (the repository-admin role is the solo maintainer's bypass - see the
+  correction below); the broker gate passes.
 
 ```bash
 # pseudo, per repo
@@ -347,6 +349,20 @@ and `career-pilot`, and the default branch of each reads back as `pull_request`,
 settings with no API behind them, so they remain captain steps and this item stays open: the
 installation is still scoped to all repositories rather than named ones. Both console screens
 and the command-line readback are in [the crew guide](guides/crew.md#the-github-app).
+
+**Corrected 2026-12-15 (solo deadlock):** as first applied - one approving review, stale reviews
+dismissed on push, `bypass_actors: []` - the ruleset made every pull request on a one-account
+repository permanently unmergeable, found when
+[crew-sandbox PR #12](https://github.com/aditya-sathish-rao/crew-sandbox/pull/12) could not be
+merged by the only account that could approve it. "Requires a PR with no bypass" above was that
+trap stated as a goal. The fix keeps the review requirement (dropping it to `0`, as
+agentic-dev-env's own ruleset does, would let a `pull_requests: write` broker token merge its
+own pull request) and grants the repository-admin role the sole bypass
+(`actor_id` 5, `RepositoryRole`, `bypass_mode: always`), so the solo maintainer merges with
+`gh pr merge --admin` while the App token gets no bypass. Both rulesets were read back active
+with the bypass present and `current_user_can_bypass: always` for the owner account; the
+procedure and the failure mode are spelled out in
+[Protecting the default branch](guides/crew.md#protecting-the-default-branch).
 
 ---
 

@@ -800,9 +800,17 @@ done
 - **Depends on:** C2, C5
 - **Done when:** after the mini passes `verify-mini.sh` and `check all`, one command tags the
   commit `known-good-YYYYMMDD` and records it in `docs/STATUS.md`, so a rollback target exists.
+- **Built 2026-12-15:** `nix run .#tag-known-good` runs `scripts/tag-known-good.sh`, which runs
+  `nix run .#verify-mini` and `nix run .#check -- --all` (or records exit codes a caller supplies
+  with `--verify-mini-status`/`--check-status`) and creates the annotated tag
+  `known-good-<host>-<date>` on HEAD only when both exited 0. The tag message is the record: the
+  commit, the host, both commands and their exit statuses. It stays local, and `git push origin
+<tag>` is the documented follow-through. `docs/STATUS.md` is not created here: the tag message
+  is the rollback record, and that file belongs to a wider status task. No tag exists on the
+  mini yet, because `verify-mini.sh` fails there today.
 
 ```bash
-# pseudo
+# pseudo, superseded by scripts/tag-known-good.sh
 ./scripts/verify-mini.sh && nix run .#crew-sandbox -- check all ... \
   && git tag -a "known-good-$(date +%Y%m%d)" -m "mini verified" && git push origin --tags
 ```

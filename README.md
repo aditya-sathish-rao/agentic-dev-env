@@ -16,7 +16,7 @@ machine is a name in a file, not a weekend - and who wants to ship with agents i
 | **Packages** | ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the harness `pi`, herdr, Node, formatters and linters |
 | **Apps**     | WezTerm, VS Code (primary only), Automic Vault (`av`, which holds every secret), hardened `gh` CLI           |
 | **Shell**    | zsh with autosuggestions, syntax highlighting and starship, git aliases, `mate`                              |
-| **Configs**  | wezterm, neovim, herdr, VS Code, pi's agent directory and model, skills, git and ssh                         |
+| **Configs**  | wezterm, neovim, herdr, VS Code (primary only), pi's agent directory and model, skills, git and ssh          |
 | **The crew** | `mate` → first mate → one crewmate per task, each in its own herdr tab and worktree                          |
 
 ```mermaid
@@ -79,17 +79,18 @@ What is deliberately **not** guarded, and why:
 
 One place per kind of change; each row links to the guide that owns it.
 
-| To change                                | Where it lives, and who owns it                                                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model, provider, key name, App ids, fork | `personal.nix`, from `personal.nix.example` ([setup](docs/guides/setup.md#your-personal-values-personalnix))                                                  |
-| A value that differs on one machine      | `personal.<host>.nix` ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs))                                                   |
-| A config file                            | the file under `home/`; most are linked, so no rebuild ([day to day](docs/guides/day-to-day.md#how-config-files-reach-your-machine))                          |
-| A new config file                        | add a target and repo path to the link table in `modules/home/home.nix` ([day to day](docs/guides/day-to-day.md#day-to-day-cheat-sheet))                      |
-| A secret                                 | `av save NAME` in Automic Vault, never a repo file ([secrets](docs/guides/secrets.md))                                                                        |
-| A Homebrew app                           | `modules/darwin/configuration.nix`, or a host file for one machine only ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs)) |
-| A skill, for every machine or for one    | `home/.agents/skills*` ([adding a skill](docs/adding-a-skill.md))                                                                                             |
-| Another user, home or host               | nothing: identity is read from the environment ([adapting](docs/guides/adapting.md))                                                                          |
-| A third machine                          | `hosts/_template/` ([adding a machine](docs/guides/add-a-machine.md))                                                                                         |
+| To change                                | Where it lives, and who owns it                                                                                                                                                                                                                          |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model, provider, key name, App ids, fork | `personal.nix`, from `personal.nix.example` ([setup](docs/guides/setup.md#your-personal-values-personalnix))                                                                                                                                             |
+| A value that differs on one machine      | `personal.<host>.nix` ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs))                                                                                                                                              |
+| A linked config file                     | the file under `home/`, no rebuild ([day to day](docs/guides/day-to-day.md#how-config-files-reach-your-machine))                                                                                                                                         |
+| A generated config file                  | `~/.config/git/config` from `modules/home/home.nix`; `~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins from `personal.nix` ([day to day](docs/guides/day-to-day.md#how-config-files-reach-your-machine)) |
+| A new config file                        | add a target and repo path to the link table in `modules/home/home.nix` ([day to day](docs/guides/day-to-day.md#day-to-day-cheat-sheet))                                                                                                                 |
+| A secret                                 | `av save NAME` in Automic Vault, never a repo file ([secrets](docs/guides/secrets.md))                                                                                                                                                                   |
+| A Homebrew app                           | `modules/darwin/configuration.nix`, or a host file for one machine only ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs))                                                                                            |
+| A skill, for every machine or for one    | `home/.agents/skills*` ([adding a skill](docs/adding-a-skill.md))                                                                                                                                                                                        |
+| Another user, home or host               | nothing: identity is read from the environment ([adapting](docs/guides/adapting.md))                                                                                                                                                                     |
+| A third machine                          | `hosts/_template/` ([adding a machine](docs/guides/add-a-machine.md))                                                                                                                                                                                    |
 
 Most files under `home/` are linked, so editing them needs no rebuild.
 `home/.config/vscode/settings.json` is the exception: it is seeded once and then owned by VS

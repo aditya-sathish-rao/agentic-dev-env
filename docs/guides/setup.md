@@ -10,7 +10,7 @@ Part of the [agentic-dev-env README](../../README.md), which indexes every guide
 - **Packages (nix):** ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the agent harness `pi` (from its own flake input), Node, the Swift linters `swiftlint` and `swift-format` (both run with `--strict`), and the formatters and linters the commit hook runs: nixfmt, shfmt, stylua, prettier, taplo, statix, deadnix, shellcheck, selene.
 - **Apps (Homebrew):** wezterm, Visual Studio Code (primary only), Automic Vault (`av`, which holds every secret this machine needs), and the `automic-vault/isotopes/gh-cli` isotope that `av harden gh` installs. herdr and Node are not here: herdr is pinned in `nix/crew-tools` and Node comes from `nixpkgs`, so the guest can run the same bytes without Homebrew.
 - **Shell:** zsh with autosuggestions and syntax highlighting, the starship prompt, git aliases, the `mate` alias, and `~/.local/bin` on `PATH` (exported from `.zshrc`, because macOS `path_helper` rewrites `PATH` after `.zshenv`).
-- **Configs:** wezterm, neovim, herdr, VS Code (font, terminal font, formatters), pi's agent directory (`~/.pi/agent/settings.json` is generated from `personal.nix` and owns the default model, `AGENTS.md` holds the global instructions), user-level skills under `~/.agents/skills` and `~/.claude/skills`, `~/.config/git/config` (resets Apple's ambient credential helper) and `~/.ssh/config` (Keychain-backed key).
+- **Configs:** wezterm, neovim, herdr, VS Code (primary only; font, terminal font, formatters), pi's agent directory (`~/.pi/agent/settings.json` is generated from `personal.nix` and owns the default model, `AGENTS.md` holds the global instructions), user-level skills under `~/.agents/skills` and `~/.claude/skills`, `~/.config/git/config` (resets Apple's ambient credential helper) and `~/.ssh/config` (Keychain-backed key).
 
 ## Before you start
 
@@ -122,9 +122,9 @@ These are the steps Automic Vault only lets a human do. They are not automated.
    av save MODEL_API_KEY   # hidden input, then approve the prompt
    ```
 
-   The key now lives only in Automic Vault and reaches every agent through `av inject`.
+   The name is `model.keySecret` in `personal.nix`, and the example uses `MODEL_API_KEY`; save the name you configured, not the example. The key now lives only in Automic Vault and reaches every agent through `av inject`.
 
-4. **Let the terminal inject it.** In the app: select `MODEL_API_KEY`, then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
+4. **Let the terminal inject it.** In the app: select the secret name from `personal.nix` (`MODEL_API_KEY` in the example), then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
 
 5. **Harden `gh`.** The isotope is declared in `modules/darwin/configuration.nix`, but it does not migrate or gate anything until you run the hardener:
 
@@ -160,7 +160,7 @@ and check the paths in [Step 3](#step-3-check-the-crews-tools).
 - [ ] `nix run .#rebuild` completed, or `./rebuild.sh` on a Mac that had no nix (Nix installed, firstmate cloned), and a new terminal opened
 - [ ] crew tools resolve under `/etc/profiles/per-user/<user>/bin`
 - [ ] Automic Vault running, `av` installed
-- [ ] `MODEL_API_KEY` saved and the launcher allowed
+- [ ] the secret named by `model.keySecret` in `personal.nix` saved (`MODEL_API_KEY` in the example), and the launcher allowed
 - [ ] `av doctor gh` healthy
 - [ ] SSH key has a passphrase
 - [ ] `mate` starts with no `MISSING:` lines

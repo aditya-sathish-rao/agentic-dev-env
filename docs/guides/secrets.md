@@ -29,7 +29,7 @@ flowchart LR
     end
 ```
 
-Pi reads its model key from `MODEL_API_KEY`, and `av inject` supplies it for the life of one process. There is no pi hardener, so the launch is where the key enters. The reasoning is in [ADR-0005](../adr/0005-pi-only-harness.md). `mate` expands to:
+Pi reads its model key from the secret named by `model.keySecret` in `personal.nix` (`MODEL_API_KEY` in the example), and `av inject` supplies it for the life of one process. There is no pi hardener, so the launch is where the key enters. The reasoning is in [ADR-0005](../adr/0005-pi-only-harness.md). `mate` expands to:
 
 ```bash
 av inject +MODEL_API_KEY -- env FM_BACKEND=herdr pi

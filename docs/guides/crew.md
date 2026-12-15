@@ -152,6 +152,9 @@ the switch. Once `command -v` has been returning profile paths for a week:
 ```sh
 npm uninstall -g gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
 rm -f ~/.local/bin/treehouse ~/.local/bin/no-mistakes
+rm -f ~/.local/bin/graphify
+brew uninstall herdr
+brew uninstall node
 rm -rf ~/.no-mistakes/bin
 ```
 
@@ -163,7 +166,7 @@ for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi chrome-devtoo
 done
 ```
 
-The daemon's own state in `~/.no-mistakes` is untouched by all three commands.
+The daemon's own state in `~/.no-mistakes` is untouched by these commands.
 
 </details>
 

@@ -254,19 +254,21 @@ nix run .#crew-sandbox -- destroy           # delete the guest and its disk
 ```
 
 The host proxy and broker are launchd user agents, so on every machine that runs a crew they
-hold `3128` and `3130` from login. `check proxy`, `check model` and `check all` cannot run
-beside them: `check model` refuses while either port is in use ("stop that service so this gate
-controls the key"), and `check proxy` would reuse the deployed keyed listener instead of proving
-a keyless one. Stop both agents first, run the gate, then put them back:
+start at login and hold their ports: the proxy on `3128`, the model gateway it carries on `3130`,
+and the broker on `3129`. `check proxy`, `check model` and `check all` cannot run beside the
+proxy: `check model` refuses while either of its ports is in use ("stop that service so this
+gate controls the key"), and `check proxy` would reuse the deployed keyed listener instead of
+proving a keyless one. Stop the proxy first, run the gate, then start it again:
 
 ```sh
 launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-proxy
-launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-broker
 nix run .#crew-sandbox -- check model  # or check proxy, or check all
-nix run .#rebuild                      # -- --mini on the mini
+launchctl load -w ~/Library/LaunchAgents/org.nixos.crew-sandbox-proxy.plist
 ```
 
-Both hosts set `crew.targets`, so both start these agents at login and both need this step.
+Both hosts set `crew.targets`, so both start the proxy at login and both need this step. A
+rebuild does not restart an agent you booted out, because its plist is unchanged; the
+`launchctl load` above does, and so does logging out and back in.
 
 The CLI has no `shell`, `apply` or `kill` subcommands: use `run -- <command>` for guest commands,
 and follow the upstream README's guest-configuration steps.

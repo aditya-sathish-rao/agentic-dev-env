@@ -18,7 +18,7 @@ This repo does two jobs, and it helps to keep them separate in your head.
 Three principles run through the whole repo:
 
 - **Everything is declarative.** The repo is the source of truth. Re-running the rebuild always converges on the same machine.
-- **Edits are cheap.** Config files live in this repo and are _linked_ into `$HOME`, so most edits take effect without a rebuild.
+- **Edits are cheap.** Config files live in this repo and are _linked_ into `$HOME` on the laptop, so most edits take effect without a rebuild. The headless mini copies them instead, so it cannot rewrite them.
 - **Secrets never sit in the environment.** Every secret lives in Automic Vault and is handed to a process only for the life of that process.
 
 ## The big picture

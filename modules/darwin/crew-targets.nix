@@ -35,4 +35,20 @@
       on it, so a host file names only what is true of that machine.
     '';
   };
+
+  options.crew.liveLinks = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether this machine's home files stay live links into the checkout.
+
+      `true`, the laptop's posture: each file in `modules/home/home.nix`'s link
+      table is a store symlink pointing back into the checkout, so an edit there
+      applies without a rebuild. `false`, the posture for a machine nobody watches:
+      the same files are copies in the store, which no process running as the
+      operator can rewrite, at the price of a rebuild for every edit. The files are
+      `AGENTS.md`, the skills, the `pi` wrapper and the terminal configuration. See
+      docs/guides/mini-bringup.md.
+    '';
+  };
 }

@@ -1,0 +1,69 @@
+B8 guest verification on mac-mini, 2026-12-15 (IST)
+Guest: crew-sandbox (Ubuntu 26.04, Lima/Apple vz), agent account
+Guest home: branch fm/adev-c5-b8-guest-verification commit 0d88293
+Host checkout: /Users/m2-pro/Projects/agentic-dev-env at 477e187
+
+== Before the module change (only the origin remote removed, upstream left) ==
+
+$ git -C ~/firstmate rev-parse HEAD
+427056c4181c41074ad24f051f79919330df0fa5
+$ git -C ~/firstmate status --short --branch
+## main
+$ git -C ~/firstmate remote -v
+upstream	https://github.com/kunchenguid/firstmate (fetch)
+upstream	https://github.com/kunchenguid/firstmate (push)
+$ test -e ~/firstmate/config/self-update-source && cat ~/firstmate/config/self-update-source || echo no-self-update-source
+no-self-update-source
+
+$ ~/firstmate/bin/fm-update.sh
+firstmate: skipped: no origin remote
+reread-firstmate: no
+restart-secondmates: none
+nudge-secondmates: none
+UPDATER_EXIT=0
+$ git -C ~/firstmate rev-parse HEAD
+427056c4181c41074ad24f051f79919330df0fa5
+
+The default updater does nothing with only upstream present, because fm-update.sh
+calls ff_target with base_mode origin and fm-ff-lib.sh skips when origin is absent.
+It also accepts config/self-update-source naming any existing remote:
+
+$ cp -a ~/firstmate /tmp/fm-b8-test
+$ printf "upstream main\n" > /tmp/fm-b8-test/config/self-update-source
+$ FM_ROOT_OVERRIDE=/tmp/fm-b8-test FM_HOME=/tmp/fm-b8-test ~/firstmate/bin/fm-update.sh
+self-update source: upstream main (config/self-update-source)
+firstmate: updated 427056c4..1f5c2cc9 (instructions changed: AGENTS.md, bin, .agents/skills)
+no watches registered
+reread-firstmate: yes
+restart-secondmates: none
+nudge-secondmates: none
+UPDATER_RC=0
+BEFORE=427056c4181c41074ad24f051f79919330df0fa5
+AFTER=1f5c2cc989f2f9c2473d2efa93163ff3078464c1
+REAL_STILL=427056c4181c41074ad24f051f79919330df0fa5
+
+== After removing origin and upstream (module commit 0d88293), re-activated in the guest ==
+
+$ git -C ~/firstmate rev-parse HEAD
+427056c4181c41074ad24f051f79919330df0fa5
+$ git -C ~/firstmate status --short --branch
+## main
+$ git -C ~/firstmate remote -v
+(no output)
+$ cat ~/firstmate/config/firstmate-upstream-url
+https://github.com/kunchenguid/firstmate
+
+$ ~/firstmate/bin/fm-update.sh
+firstmate: skipped: no origin remote
+reread-firstmate: no
+restart-secondmates: none
+nudge-secondmates: none
+UPDATER_RC=0
+AFTER=427056c4181c41074ad24f051f79919330df0fa5
+
+$ cp -a ~/firstmate /tmp/fm-b8-test
+$ printf "upstream main\n" > /tmp/fm-b8-test/config/self-update-source
+$ FM_ROOT_OVERRIDE=/tmp/fm-b8-test FM_HOME=/tmp/fm-b8-test ~/firstmate/bin/fm-update.sh
+error: /tmp/fm-b8-test/config/self-update-source: remote 'upstream' does not exist in /tmp/fm-b8-test; fix it or remove it to update from origin
+SOURCE_RC=1
+TMP_HEAD=427056c4181c41074ad24f051f79919330df0fa5

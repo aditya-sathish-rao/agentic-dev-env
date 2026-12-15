@@ -5,8 +5,7 @@ declared once, and what a rebuild wires up for it.
 
 Part of the [agentic-dev-env README](../../README.md), which indexes every guide.
 
-Commands are shown for the laptop; on the mini, a rebuild takes the host flag,
-`nix run .#rebuild -- --mini`.
+A rebuild is shown as `nix run .#rebuild`, with `-- --mini` on the mini.
 
 > _Talk to one agent, ship with a crew._
 
@@ -264,11 +263,10 @@ a keyless one. Stop both agents first, run the gate, then put them back:
 launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-proxy
 launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-broker
 nix run .#crew-sandbox -- check model  # or check proxy, or check all
-nix run .#rebuild -- --mini
+nix run .#rebuild                      # -- --mini on the mini
 ```
 
-This is the mini's ordinary case, because the mini is the host with the `vm` target and its
-agents start at login.
+Both hosts set `crew.targets`, so both start these agents at login and both need this step.
 
 The CLI has no `shell`, `apply` or `kill` subcommands: use `run -- <command>` for guest commands,
 and follow the upstream README's guest-configuration steps.

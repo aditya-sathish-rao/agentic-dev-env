@@ -35,7 +35,7 @@ sequenceDiagram
     participant GH as GitHub (hardened gh)
 
     You->>Mate: mate
-    Mate->>AV: av inject +&lt;model.keySecret&gt; -- env FM_BACKEND=herdr pi
+    Mate->>AV: av inject + the secret named by model.keySecret -- env FM_BACKEND=herdr pi
     AV-->>FM: starts pi with the key, for this process only
     You->>FM: describe what you want built
     FM->>FM: split the request into parallel tasks

@@ -204,7 +204,7 @@ The shell alias that starts the crew. It injects the key into the first mate onl
 
 ### Firstmate
 
-The open-source project ([kunchenguid/firstmate](https://github.com/kunchenguid/firstmate)) cloned by hand to `~/firstmate`. It updates itself (`/updatefirstmate`), so this repo never installs or updates it.
+The open-source project ([kunchenguid/firstmate](https://github.com/kunchenguid/firstmate)) that `./rebuild.sh` clones from the `firstmate.fork` in `personal.nix` to `~/firstmate`, then pins to `home/firstmate/expected-commit`. After that first clone the tree is firstmate's own: it updates itself with `/updatefirstmate`, so a rebuild never updates it.
 
 ### first mate
 

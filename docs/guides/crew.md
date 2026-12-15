@@ -33,7 +33,7 @@ sequenceDiagram
     participant GH as GitHub (hardened gh)
 
     You->>Mate: mate
-    Mate->>AV: av inject +<model.keySecret> -- env FM_BACKEND=herdr pi
+    Mate->>AV: av inject +&lt;model.keySecret&gt; -- env FM_BACKEND=herdr pi
     AV-->>FM: starts pi with the key, for this process only
     You->>FM: describe what you want built
     FM->>FM: split the request into parallel tasks
@@ -219,13 +219,14 @@ flowchart LR
     BR -- "one repo, one PR" --> GH
 ```
 
-The guest has no host `$HOME` mount, no agent forwarding, and nothing it listens on reaches the
-host. The one deliberate exception is a workspace: `run --workspace DIR` exposes exactly that
-directory, read-only unless `--writable` is passed. The refusal is directional. The home
-directory itself, or a path that contains it, is refused; a directory inside home is the
-ordinary allowed case, because that is where a project normally lives. `~/.ssh`, `~/.aws` and
-Lima's instance store are refused in both directions, as is `/`. The check is a denylist, so
-other sensitive directories such as `~/.config`, `~/.gnupg` or `~/.kube` are not refused yet;
+The guest has no host `$HOME` mount beyond a `--workspace` you pass, no agent forwarding, and
+nothing it listens on reaches the host. A workspace is the one deliberate exception:
+`run --workspace DIR` exposes exactly that directory, read-only unless `--writable` is passed.
+The refusal is directional. The home directory itself, or a path that contains it, is refused; a
+directory inside home is the ordinary allowed case, because that is where a project normally
+lives. `~/.ssh`, `~/.aws` and Lima's instance store are refused in both directions, as is `/`.
+The check is a denylist, so other sensitive directories such as `~/.config`, `~/.gnupg` or
+`~/.kube` are not refused yet;
 [the task list](../agentic-dev-env-task-list.md#x2-workspace-roots-as-an-allowlist) records that
 open gap. `--writable` is a host code execution path, not a convenience: a crewmate that can
 write a git hook, git config, a `Makefile` or an `.envrc` gets code running on the host the next
@@ -255,7 +256,8 @@ and follow the upstream README's guest-configuration steps.
 
 What the definition and the two host services guarantee, and what each gate re-proves:
 
-- **Nothing from `$HOME` is mounted, and nothing the guest listens on reaches the host.**
+- **Nothing from `$HOME` is mounted except a `--workspace` you pass, and nothing the guest
+  listens on reaches the host.**
   `mounts: []`, no agent forwarding, and an `ignore` port-forward rule over the whole range.
   That rule is not decoration: `portForwards: []` does **not** disable Lima's forwarding. The
   host agent always appends a fallback that publishes every listener inside the guest on the

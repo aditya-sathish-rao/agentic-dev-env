@@ -35,6 +35,16 @@
     "vm"
   ];
 
+  # Both ways into this machine, switched on by hand on 2026-12-15 and declared
+  # here so the health check fails if either changes. Key-only SSH is not the only
+  # door: Screen Sharing authenticates with this same account's password, the
+  # account whose login session holds the vault. Declaring a door is not switching
+  # it; see modules/darwin/remote-access.nix and ADR-0018.
+  remoteAccess = {
+    remoteLogin = true;
+    screenSharing = true;
+  };
+
   headless = {
     # The operator's account is also where the host crew runs.
     user = identity.username;

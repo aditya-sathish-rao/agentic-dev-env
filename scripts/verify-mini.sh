@@ -17,6 +17,11 @@
 #     than from `sshd -T`: that needs root, and a health run cannot sit at a
 #     password prompt on a machine with nobody at it. When the declaration
 #     cannot be read the check says SKIP and prints why.
+#   - Remote Login and Screen Sharing, one line per door, read from the machine
+#     through launchd and compared with the declaration the remote-access module
+#     writes. Key-only SSH says how sshd authenticates; these say whether sshd
+#     runs at all and whether the second door, which takes the same account's
+#     password, is still open.
 #   - Automatic sign-in, because the proxy and broker are launchd *user* agents
 #     and start with a GUI login.
 #   - The proxy on 3128, the model gateway on 3130 and the broker on 3129.
@@ -62,6 +67,11 @@ esac
 # Where the headless module's sshd declaration is read from. Overridable so the
 # test can present a declared configuration without touching the real one.
 sshd_dir=${VERIFY_MINI_SSHD_CONFIG_DIR:-/etc/ssh}
+# Where the remote-access declaration is read from. Written by
+# modules/darwin/remote-access.nix at activation, and overridable for the same
+# reason as the sshd directory: the test presents a declaration without touching
+# the real one.
+remote_access_file=${VERIFY_MINI_REMOTE_ACCESS_FILE:-/etc/remote-access.conf}
 log_dir="${HOME:-}/Library/Logs/crew-sandbox"
 vm_instance=crew-sandbox
 
@@ -209,6 +219,103 @@ check_ssh_key_only() {
     return
   fi
   pass 'ssh key-only'
+}
+
+# --- Remote access ----------------------------------------------------------
+
+# Key-only SSH above says how sshd authenticates. It does not say that sshd runs
+# at all, and it says nothing about Screen Sharing, which is a second door into
+# the same account. Both were switched on by hand on 2026-12-15 and nothing in
+# this repo could tell that either had changed, so both are checked here against
+# the declaration modules/darwin/remote-access.nix writes.
+#
+# macOS keeps each door as a launchd job in the system domain, and System
+# Settings switches it on by loading that job and off by unloading it. So
+# `launchctl print system/<label>` is the door's state, and it answers a normal
+# account: exit 0 with the job's block when the door is open, and "Could not find
+# service" when it is shut. The state line inside the block is not the signal:
+# screensharingd stays running, while sshd is socket-activated and reports
+# `state = not running` with the door open.
+
+# The launchd job behind a declared door. A key this does not know is a failure
+# rather than a comment, because a door the declaration names and this script
+# ignores is exactly how Screen Sharing stayed invisible.
+remote_access_job() { # declaration key
+  case "$1" in
+    remote-login) printf 'com.openssh.sshd' ;;
+    screen-sharing) printf 'com.apple.screensharing' ;;
+    *) return 1 ;;
+  esac
+}
+
+# on, off, or why this account cannot read it. A refusal is the one answer that
+# means "the machine knows and will not tell us", which is a SKIP, never a guess.
+job_door_state() { # launchd label
+  local out
+  if out=$(launchctl print "system/$1" 2>&1); then
+    if [[ $out == "system/$1 = {"* ]]; then
+      printf 'on'
+    else
+      printf 'unreadable:launchctl answered without the system/%s block' "$1"
+    fi
+    return
+  fi
+  case "$out" in
+    *'Could not find service'*) printf 'off' ;;
+    *) printf 'unreadable:%s' "${out%%$'\n'*}" ;;
+  esac
+}
+
+# One line per declared door, in the declaration's own order, so a door added to
+# the file without a launchd job here fails instead of disappearing.
+check_remote_access() {
+  local line key declared label name doors=0
+  if [[ ! -e $remote_access_file ]]; then
+    fail 'remote access' "no declaration at $remote_access_file; rebuild the machine to write it"
+    return
+  fi
+  if [[ ! -r $remote_access_file ]]; then
+    skip 'remote access' "$remote_access_file cannot be read without privileges"
+    return
+  fi
+  if ! have launchctl; then
+    fail 'remote access' "launchctl is not available, so the state of the doors in $remote_access_file cannot be read"
+    return
+  fi
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ -z ${line//[[:space:]]/} || $line == '#'* ]] && continue
+    read -r key declared _ <<<"$line"
+    name=${key//-/ }
+    doors=$((doors + 1))
+    if ! label=$(remote_access_job "$key"); then
+      fail "$name" "the declaration at $remote_access_file names a door with no launchd job here: $key"
+      continue
+    fi
+    case "$declared" in
+      on | off) ;;
+      *)
+        fail "$name" "the declaration at $remote_access_file reads '$key $declared'; expected on or off"
+        continue
+        ;;
+    esac
+    local actual
+    actual=$(job_door_state "$label")
+    case "$actual" in
+      on | off) ;;
+      *)
+        skip "$name" "system/$label cannot be read without privileges: ${actual#unreadable:}"
+        continue
+        ;;
+    esac
+    if [[ $actual == "$declared" ]]; then
+      pass "$name"
+    else
+      fail "$name" "system/$label is $actual, but $remote_access_file declares it $declared"
+    fi
+  done <"$remote_access_file"
+  if [[ $doors -eq 0 ]]; then
+    fail 'remote access' "the declaration at $remote_access_file names no door"
+  fi
 }
 
 # --- Automatic sign-in ------------------------------------------------------
@@ -393,6 +500,7 @@ check_service_logs() {
 
 check_tailscale
 check_ssh_key_only
+check_remote_access
 check_auto_login
 check_port 'proxy listening on 3128' 3128 org.nixos.crew-sandbox-proxy
 check_gateway

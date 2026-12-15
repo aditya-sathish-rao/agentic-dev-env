@@ -19,6 +19,7 @@ stub_bin="$work/bin"
 state="$work/state"
 home="$work/home"
 sshd="$work/ssh"
+remote_access="$work/remote-access.conf"
 mkdir -p "$stub_bin" "$state" "$home/Library/Logs/crew-sandbox" "$sshd/sshd_config.d"
 
 status=0
@@ -55,8 +56,26 @@ done
 EOF
 chmod +x "$stub_bin/lsof"
 
+# A user agent answers `launchctl list <label>`; a remote-access door, which is a
+# job in the system domain, answers `launchctl print system/<label>`. The two
+# readings the script takes, from the two commands it takes them with.
 cat >"$stub_bin/launchctl" <<EOF
 #!/usr/bin/env bash
+if [[ "\${1:-}" == print ]]; then
+  label=\${2#system/}
+  if [[ -f "$state/print.\$label" ]]; then
+    cat "$state/print.\$label"
+    exit 0
+  fi
+  if [[ -f "$state/print.\$label.refused" ]]; then
+    cat "$state/print.\$label.refused"
+    exit 3
+  fi
+  # Captured from a Mac with the door shut: one "Bad request." line, one naming
+  # the job that is not loaded, and exit 113.
+  printf 'Bad request.\nCould not find service "%s" in domain for system\n' "\$label"
+  exit 113
+fi
 label=\${2:-}
 if [[ -f "$state/launchctl.\$label" ]]; then
   cat "$state/launchctl.\$label"
@@ -99,11 +118,13 @@ chmod +x "$stub_bin/limactl"
 
 run() {
   output=$(PATH="$stub_bin:$PATH" HOME="$home" VERIFY_MINI_SSHD_CONFIG_DIR="$sshd" \
+    VERIFY_MINI_REMOTE_ACCESS_FILE="$remote_access" \
     "$script" 2>&1) && status=0 || status=$?
 }
 
 run_args() {
   output=$(PATH="$stub_bin:$PATH" HOME="$home" VERIFY_MINI_SSHD_CONFIG_DIR="$sshd" \
+    VERIFY_MINI_REMOTE_ACCESS_FILE="$remote_access" \
     "$script" "$@" 2>&1) && status=0 || status=$?
 }
 
@@ -194,6 +215,61 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 EOF
   chmod 644 "$sshd/sshd_config" "$sshd/sshd_config.d/000-headless.conf"
+
+  # The remote-access declaration the remote-access module writes, and the two
+  # doors it declares open, which is the mini's state on 2026-12-15. A door macOS
+  # has switched on is a job loaded in the system domain, so these are the real
+  # `launchctl print system/<label>` blocks captured on the mini that day (macOS
+  # 27.3), reduced to the lines that matter here. Both are open, and their state
+  # lines differ: sshd is socket-activated and reports `state = not running`
+  # while its door is open, screensharingd stays running. The header line, not the
+  # state line, is what this check reads.
+  cat >"$remote_access" <<'EOF'
+# The machine's declared remote-access doors. Written by
+# modules/darwin/remote-access.nix and read by scripts/verify-mini.sh.
+# `on` means the door is expected to be open, `off` that it is expected closed.
+remote-login on
+screen-sharing on
+EOF
+
+  cat >"$state/print.com.openssh.sshd" <<'EOF'
+system/com.openssh.sshd = {
+	active count = 0
+	copy count = 2
+	path = /System/Library/LaunchDaemons/ssh.plist
+	type = LaunchDaemon
+	state = not running
+
+	program = /usr/libexec/sshd-keygen-wrapper
+	arguments = {
+		sshd-keygen-wrapper
+	}
+
+	domain = system
+	minimum runtime = 10
+	runs = 0
+	last exit code = (never exited)
+}
+EOF
+
+  cat >"$state/print.com.apple.screensharing" <<'EOF'
+system/com.apple.screensharing = {
+	active count = 2
+	path = /System/Library/LaunchDaemons/com.apple.screensharing.plist
+	type = LaunchDaemon
+	state = running
+
+	program = /System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd
+	arguments = {
+		/System/Library/CoreServices/RemoteManagement/screensharingd.bundle/Contents/MacOS/screensharingd
+	}
+
+	domain = system
+	pid = 31721
+	runs = 10
+	last exit code = 0
+}
+EOF
 }
 
 # --- the contract ------------------------------------------------------------
@@ -201,12 +277,14 @@ EOF
 healthy
 run
 assert_status 0 'the healthy machine'
-assert_pass_count 9 'the healthy machine'
+assert_pass_count 11 'the healthy machine'
 assert_no_line 'FAIL' 'the healthy machine'
 assert_no_line 'SKIP' 'the healthy machine'
 assert_line 'PASS tailscale daemon' 'the healthy machine'
 assert_line 'PASS tailscale node' 'the healthy machine'
 assert_line 'PASS ssh key-only' 'the healthy machine'
+assert_line 'PASS remote login' 'the healthy machine'
+assert_line 'PASS screen sharing' 'the healthy machine'
 assert_line 'PASS auto-login user' 'the healthy machine'
 assert_line 'PASS proxy listening on 3128' 'the healthy machine'
 assert_line 'PASS model gateway listening on 3130' 'the healthy machine'
@@ -261,6 +339,77 @@ else
   assert_fail_reasons 'an unreadable sshd configuration'
 fi
 chmod 644 "$sshd/sshd_config.d/000-headless.conf"
+
+# A door that is open but declared shut is as much a change as one that is shut,
+# so the comparison runs in both directions. Screen Sharing is the door that was
+# never declared before: switched off, the machine has lost its break-glass way in
+# and the line has to say so.
+healthy
+rm -f "$state/print.com.apple.screensharing"
+run
+assert_status 1 'a Screen Sharing door that was switched off'
+assert_line 'FAIL screen sharing: system/com.apple.screensharing is off, but '"$remote_access"' declares it on' \
+  'a Screen Sharing door that was switched off'
+assert_reason 'PASS remote login' 'one door shut must not stop the other check'
+assert_fail_reasons 'a Screen Sharing door that was switched off'
+
+healthy
+cat >"$remote_access" <<'EOF'
+remote-login off
+screen-sharing on
+EOF
+run
+assert_status 1 'a Remote Login door declared shut and open on the machine'
+assert_line 'FAIL remote login: system/com.openssh.sshd is on, but '"$remote_access"' declares it off' \
+  'a Remote Login door declared shut and open on the machine'
+assert_reason 'PASS screen sharing' 'one door declared off must not stop the other check'
+assert_fail_reasons 'a Remote Login door declared shut and open on the machine'
+
+# A machine whose rebuild has not written the declaration cannot say how it is
+# reached, which is a failure rather than a skip: the doors are still there.
+healthy
+rm -f "$remote_access"
+run
+assert_status 1 'no remote-access declaration'
+assert_line 'FAIL remote access: no declaration at '"$remote_access"'; rebuild the machine to write it' \
+  'no remote-access declaration'
+assert_fail_reasons 'no remote-access declaration'
+
+# A door named in the declaration that this check has no launchd job for fails:
+# a door the health command reads past is how Screen Sharing stayed invisible.
+healthy
+printf 'remote-login on\nscreen-sharing on\nvnc on\n' >"$remote_access"
+run
+assert_status 1 'a declared door with no job behind it'
+assert_line 'FAIL vnc: the declaration at '"$remote_access"' names a door with no launchd job here: vnc' \
+  'a declared door with no job behind it'
+assert_fail_reasons 'a declared door with no job behind it'
+
+healthy
+printf 'remote-login maybe\n' >"$remote_access"
+run
+assert_status 1 'a declared door state that is neither on nor off'
+assert_line "FAIL remote login: the declaration at $remote_access reads 'remote-login maybe'; expected on or off" \
+  'a declared door state that is neither on nor off'
+
+healthy
+printf '# no doors declared\n' >"$remote_access"
+run
+assert_status 1 'a declaration that names no door'
+assert_line 'FAIL remote access: the declaration at '"$remote_access"' names no door' \
+  'a declaration that names no door'
+
+# launchd refusing the read is the one answer that means the machine will not say:
+# a SKIP with the answer, never a PASS either way, and the run still exits 0.
+healthy
+rm -f "$state/print.com.openssh.sshd"
+printf 'Operation not permitted\n' >"$state/print.com.openssh.sshd.refused"
+run
+assert_status 0 'a system job this account cannot read'
+assert_line 'SKIP remote login: system/com.openssh.sshd cannot be read without privileges: Operation not permitted' \
+  'a system job this account cannot read'
+assert_reason 'PASS screen sharing' 'one unreadable door must not stop the other check'
+assert_fail_reasons 'a system job this account cannot read'
 
 healthy
 rm -f "$state/autoLoginUser"

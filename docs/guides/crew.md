@@ -338,7 +338,7 @@ What the definition and the two host services guarantee, and what each gate re-p
   list of `owner/name` entries.
 
 - **No agent holds a GitHub credential.** `crew-sandbox broker` mints one App installation token
-  per task, for one repository from the allowlist in `personal.nix`'s `githubApp.repos`, with
+  per request, for one repository from the allowlist in `personal.nix`'s `githubApp.repos`, with
   `contents` and `pull_requests` only. GitHub refuses a token for anything outside the App's
   installation, so the scope survives a compromised caller. The App private key stays in the
   vault and is injected at start with `av inject`, never written to disk. `check broker` runs on

@@ -19,6 +19,24 @@
   hermes,
   ...
 }:
+let
+  # Hermes c19d236's pnpm store hash differs on Apple Silicon. Drop this
+  # override when the upstream pin builds on aarch64-darwin.
+  hermesPkgs = hermes.inputs.nixpkgs.legacyPackages.aarch64-darwin;
+  hermesAgent = hermes.packages.aarch64-darwin.minimal.override {
+    callPackage = hermesPkgs.newScope {
+      fetchPnpmDeps =
+        attrs:
+        assert attrs.hash == "sha256-yTXKdx6TptAVSs7RJAe3wGVBnfvGR9lsGRs5FTuRcaM=";
+        hermesPkgs.fetchPnpmDeps (
+          attrs
+          // {
+            hash = "sha256-WaPtqbaaUfiEnl3hZYU+8PjNkOB5pxhKbM6TLaU+YOQ=";
+          }
+        );
+    };
+  };
+in
 {
   imports = [
     ../../modules/darwin/configuration.nix
@@ -29,7 +47,7 @@
     headless.darwinModules.default
   ];
 
-  environment.systemPackages = [ hermes.packages.aarch64-darwin.minimal ];
+  environment.systemPackages = [ hermesAgent ];
 
   # The host crew runs as the operator; the Lima guest supplies the isolation
   # boundary. There is no separate macOS worker account on this machine.

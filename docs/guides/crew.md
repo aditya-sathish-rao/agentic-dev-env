@@ -105,8 +105,9 @@ Every tool binary is a Nix derivation; firstmate is the one mutable tree. The re
   and hash per artifact: the five `-axi` CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`,
   herdr and graphify. Its `node = "24.22.1"` scalar is version-only and nothing reads it: the
   packages use `nodejs_24` from nixpkgs, the one Node runtime the npm CLIs run on.
-- **Built, not installed.** npm CLIs are built from the published tarball with no registry
-  access at build or run time. Three binaries carry a per-system hash: `treehouse` and
+- **Built, not installed.** npm CLIs are built from the published tarball and the committed
+  lock, both hash-pinned and fetched at build time; nothing is installed globally, and nothing
+  reaches a registry at run time. Three binaries carry a per-system hash: `treehouse` and
   `no-mistakes` come from their published `checksums.txt`, and herdr is a bare binary from its
   own org, `herdrdev`. graphify is built from its GitHub tag. Nothing runs `npm install -g` or
   `curl | sh`.
@@ -216,10 +217,15 @@ flowchart LR
 
 The guest has no host `$HOME` mount, no agent forwarding, and nothing it listens on reaches the
 host. The one deliberate exception is a workspace: `run --workspace DIR` exposes exactly that
-directory, read-only unless `--writable` is passed, and a path that is, contains or sits inside
-the home directory, `~/.ssh`, `~/.aws`, Lima's instance store or `/` is refused. `--writable` is
-a host code execution path, not a convenience: a crewmate that can write a git hook, git config,
-a `Makefile` or an `.envrc` gets code running on the host the next time git or make runs there.
+directory, read-only unless `--writable` is passed. The refusal is directional. The home
+directory itself, or a path that contains it, is refused; a directory inside home is the
+ordinary allowed case, because that is where a project normally lives. `~/.ssh`, `~/.aws` and
+Lima's instance store are refused in both directions, as is `/`. The check is a denylist, so
+other sensitive directories such as `~/.config`, `~/.gnupg` or `~/.kube` are not refused yet;
+[the task list](../agentic-dev-env-task-list.md#x2-workspace-roots-as-an-allowlist) records that
+open gap. `--writable` is a host code execution path, not a convenience: a crewmate that can
+write a git hook, git config, a `Makefile` or an `.envrc` gets code running on the host the next
+time git or make runs there.
 
 Run these from the host:
 
@@ -258,8 +264,9 @@ What the definition and the two host services guarantee, and what each gate re-p
 - **Agents get no root.** `agent` is created without sudo and in no privileged group, so
   `sudo -n true`, `nft flush ruleset` and writing `/etc/nftables.conf` all fail.
 - **Egress is default-deny, and one allowlist wide.** One root-owned nftables table drops
-  everything except SSH from the host subnet and one port on the host. That port is
-  `crew-sandbox proxy`: a CONNECT proxy holding no credentials, which refuses any destination
+  everything except SSH from the host subnet and two host ports: 3128 is the credential-free
+  `crew-sandbox proxy`, and 3130 is the model gateway, the one route that holds the model key.
+  The proxy refuses any destination
   [the pinned egress allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/egress-allow.example)
   does not name, and allows exactly two shapes of traffic to a named host: a TLS tunnel on 443
   and a plain request on 80. DNS is closed with the rest of the internet rather than left open as

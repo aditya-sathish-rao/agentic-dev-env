@@ -49,14 +49,14 @@ guide](docs/guides/crew.md) owns the cast and the launch path.
 Secrets, credentials and what the crew can reach are guarded on purpose. Each guard is owned by
 one guide and one ADR, so change it there.
 
-| Guard            | What it guarantees                                                                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Secrets**      | live in Automic Vault; `av inject` gives one process its key for its life ([guide](docs/guides/secrets.md), [ADR-0005](docs/adr/0005-pi-only-harness.md))                                                                         |
-| **`gh` token**   | is gated by a hardening isotope, so `security` cannot read it ([findings](docs/guides/secrets.md#security-scan-findings))                                                                                                         |
-| **Crew work**    | in the `vm` target runs in a Linux guest with no home mount beyond a `--workspace` you pass, no root and default-deny egress ([guide](docs/guides/crew.md#where-the-crew-runs), [ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md)) |
-| **Model key**    | never enters the guest; the host proxy adds it on the model gateway (3130) only ([ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md))                                                                                                |
-| **GitHub token** | is minted per task, for one allowlisted repository, `contents` and `pull_requests` only ([ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md))                                                                                        |
-| **Root**         | is asked for once, at activation; the build runs as you ([setup](docs/guides/setup.md#how-a-rebuild-works), [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md))                                                          |
+| Guard            | What it guarantees                                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Secrets**      | live in Automic Vault; `av inject` gives one process its key for its life ([guide](docs/guides/secrets.md), [ADR-0005](docs/adr/0005-pi-only-harness.md))                                                                                              |
+| **`gh` token**   | is gated by a hardening isotope, so `security` cannot read it ([findings](docs/guides/secrets.md#security-scan-findings))                                                                                                                              |
+| **Crew work**    | in the `vm` target runs in a Linux guest with no home mount beyond a `--workspace` you pass, no root and default-deny egress ([guide](docs/guides/crew.md#where-the-crew-runs), [ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md))                      |
+| **Model key**    | never enters the guest; the host proxy adds it on the model gateway (3130) only ([ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md))                                                                                                                     |
+| **GitHub token** | is minted by the host broker for one allowlisted repository, `contents` and `pull_requests` only; binding it to the task that asked is still open ([guide](docs/guides/crew.md#where-the-crew-runs), [ADR-0010](docs/adr/0010-crew-runs-in-one-vm.md)) |
+| **Root**         | is asked for once, at activation; the build runs as you ([setup](docs/guides/setup.md#how-a-rebuild-works), [ADR-0004](docs/adr/0004-build-as-user-activate-as-root.md))                                                                               |
 
 What is deliberately **not** guarded, and why:
 

@@ -197,4 +197,4 @@ A few details worth knowing:
 - Before it builds, the script refuses to configure root, an account other than the one running it, or a home that is not that account's real home.
 - The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the script.
 - Home-manager runs **last**. A failure before it leaves the system switched but the user links untouched.
-- `home-manager.backupFileExtension = "hm-bak"` (in `flake.nix`) means a plain file at a managed path, such as an old generated `~/.config/git/config`, is moved to `<path>.hm-bak` instead of aborting every link.
+- `home-manager.backupFileExtension = "hm-bak"` (in `modules/home/home-manager.nix`) means a plain file at a managed path, such as an old generated `~/.config/git/config`, is moved to `<path>.hm-bak` instead of aborting every link.

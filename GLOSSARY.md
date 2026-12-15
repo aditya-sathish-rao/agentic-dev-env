@@ -279,7 +279,7 @@ flowchart LR
     PX -- "allowed" --> NET
     PX -. "everything else refused" .-> X(("blocked"))
     V --> BK
-    BK -- "installation token<br/>per task, under 1 hour,<br/>revoked at teardown" --> AG
+    BK -.- TOK["installation token, under 1 hour,<br/>revoked at teardown"]
     AG --> GHB
 ```
 

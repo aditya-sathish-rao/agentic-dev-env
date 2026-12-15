@@ -217,7 +217,7 @@ flowchart LR
     GX -. "everything else" .-> X(("refused"))
     V --> GX
     V --> BR
-    CM -- "one task, one token" --> BR
+    BR -.- TOK["one task, one token, handed over at spawn<br/>(not wired for the vm lane yet)"]
     BR -- "one repo, one PR" --> GH
 ```
 

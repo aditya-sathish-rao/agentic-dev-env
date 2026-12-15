@@ -63,7 +63,7 @@ behaviour.
 | `nix run .#rebuild`                         | `rebuild.sh`: provision or re-apply this machine; `nix run .#rebuild -- --mini` on the mini                                     |
 | `nix run .#check`                           | the whole repo gate: every tracked file, the identity and doc checks, and a flake evaluation; `-- --staged` for the hook's mode |
 | `nix run .#update-pins -- <tool> [version]` | `./nix/crew-tools/update.sh`, the only writer of `nix/crew-tools/pins.nix`                                                      |
-| `nix run .#verify-mini`                     | the mini's health check: one PASS or FAIL line per service, naming the one that is down                                         |
+| `nix run .#verify-mini`                     | the mini's health check: one PASS, FAIL or SKIP line per check, naming the one that is down, and exit 1 if anything fails       |
 
 Run one from anywhere inside the clone. Its own arguments go after `--`, which is how `nix run`
 separates its flags from the app's.

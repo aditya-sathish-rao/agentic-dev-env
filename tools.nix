@@ -9,6 +9,10 @@ with pkgs;
   # DEVELOPER_DIR for the Nix Apple SDK, the shim looks for git under it, and there
   # is none there. Pin git here so the documented command works on that machine.
   git
+  # scripts/verify-mini.sh parses tailscale's and lima's JSON with jq, and the
+  # test that drives it runs from this shell, so jq belongs here rather than in
+  # one machine's PATH.
+  jq
   nixfmt
   shfmt
   stylua

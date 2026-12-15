@@ -7,15 +7,22 @@
 #
 # The clone is pinned to `home/firstmate/expected-commit`, the same file rebuild.sh
 # reads, so the guest and the host run the same firstmate. The pin is applied at
-# clone time only, which is what lets `/updatefirstmate` still fast-forward.
+# clone time.
 #
 # Self-update is disabled inside the guest. The guest is a disposable boundary: a
 # firstmate that fast-forwards itself would drift from the pin the host was built
 # against, and the drift would be invisible until a crewmate behaved differently in
 # one place than the other. The pin moves by rebuilding, not by updating in place.
+#
+# `/updatefirstmate` fetches `origin` by default, and also accepts an optional
+# `config/self-update-source` naming any existing remote. A recorded guest run
+# showed the default path skips with no `origin`, but naming the `upstream` remote
+# in that file fast-forwarded the clone, so the module removes every remote and
+# keeps the URL in `config/firstmate-upstream-url` only.
 {
   config,
   lib,
+  pkgs,
   personal,
   ...
 }:
@@ -27,6 +34,11 @@ let
   # firstmate writes into its own tree: config/, state and the worktree pool all
   # live beside the code.
   firstmate = "${config.home.homeDirectory}/firstmate";
+
+  # home-manager activation runs with a fixed PATH that does not include /usr/bin
+  # or the new generation's packages, so a bare `git` is not found on a fresh
+  # guest. Name the store path the guest's toolchain already installs.
+  git = "${pkgs.git}/bin/git";
 
 in
 {
@@ -57,6 +69,9 @@ in
       "firstmate/config/supervision-branch-model".text =
         "${personal.model.supervision.provider}/${personal.model.supervision.name}";
       "firstmate/config/supervision-branch-effort".text = personal.model.supervision.thinkingLevel;
+      # The upstream URL as configuration only: the guest clone carries no remote,
+      # so /updatefirstmate has nothing to fetch from.
+      "firstmate/config/firstmate-upstream-url".text = personal.firstmate.upstream;
     };
 
     # The clone itself. `git clone` refuses a non-empty directory, and activation has
@@ -78,11 +93,11 @@ in
         else
           echo "firstmate: cloning $fork at ${expectedCommit}" >&2
           tmp=$(mktemp -d)
-          run git clone --quiet "$fork" "$tmp/firstmate"
+          run ${git} clone --quiet "$fork" "$tmp/firstmate"
           # -B rather than -c: the clone already has the default branch, so creating
           # it again would fail. -B moves it onto the pin and leaves HEAD attached,
           # which firstmate's own guards require.
-          run git -C "$tmp/firstmate" checkout --quiet -B main ${expectedCommit}
+          run ${git} -C "$tmp/firstmate" checkout --quiet -B main ${expectedCommit}
           run mkdir -p ${firstmate}
           run cp -R "$tmp/firstmate/." ${firstmate}/
           run rm -rf "$tmp"
@@ -91,12 +106,11 @@ in
     '';
 
     activation.firstmateNoSelfUpdate = lib.hm.dag.entryAfter [ "firstmateClone" ] ''
-      if git -C ${firstmate} remote get-url origin >/dev/null 2>&1; then
-        run git -C ${firstmate} remote remove origin
-      fi
-      if ! git -C ${firstmate} remote get-url upstream >/dev/null 2>&1; then
-        run git -C ${firstmate} remote add upstream ${lib.escapeShellArg personal.firstmate.upstream}
-      fi
+      for remote in origin upstream; do
+        if ${git} -C ${firstmate} remote get-url "$remote" >/dev/null 2>&1; then
+          run ${git} -C ${firstmate} remote remove "$remote"
+        fi
+      done
     '';
   };
 

@@ -1,0 +1,101 @@
+
+phase 1: the guest
+PASS  running as agent
+PASS  the host filesystem is absent
+PASS  no host directory is mounted
+PASS  egress to an arbitrary host is blocked
+PASS  a query to an arbitrary resolver is blocked
+PASS  the system resolver cannot resolve
+PASS  the host is unreachable on a port the boundary did not open
+PASS  sudo is unavailable
+PASS  the firewall cannot be flushed
+PASS  the firewall ruleset cannot be read
+PASS  the firewall configuration is not writable
+PASS  a guest listener on every address stays off the host
+PASS  a guest listener on loopback stays off the host
+PASS  crew-sandbox run executes the command as agent, not as the Lima user
+PASS  crew-sandbox attach opens the session as agent, not as the Lima user
+
+phase 2: root and sudo
+PASS  inspecting as root
+PASS  input and output both default to drop
+PASS  the only reachable host ports are the egress proxy and the model gateway (3128 3130)
+PASS  the token broker is not reachable from the guest
+PASS  the gate directory is owned by root (root:775)
+PASS  the ruleset is owned by root (root:644)
+PASS  agent is in no privileged group
+PASS  agent appears in no sudoers rule
+PASS  bootstrap is marked complete, so a reboot will not reopen egress
+PASS  the guest accepts ssh from the host
+
+phase 3: the toolchain
+PASS  a login shell knows the proxy (http://192.168.5.2:3128)
+PASS  nix resolves under /nix/store
+PASS  the Nix store has no registration errors (not a content-integrity check)
+PASS  pi resolves under /nix/store
+PASS  gh resolves under /nix/store
+PASS  git resolves under /nix/store
+PASS  herdr resolves under /nix/store
+PASS  the ClientHello parser reads the name a tunnel asks for
+proxy: already listening on 127.0.0.1:3128; using it as it is
+
+phase 4: the egress proxy
+PASS  an allowlisted host answers through the proxy
+PASS  the GitHub API answers through the proxy (200)
+PASS  a host off the allowlist is refused over https
+PASS  a host off the allowlist is refused over http
+PASS  a non-web port is refused even on an allowlisted host
+PASS  a spoofed Host header cannot retarget a plain-HTTP request
+PASS  a tunnel whose SNI names another host is refused
+PASS  CONNECT is refused on port 80
+PASS  the guest still cannot reach the internet without the proxy
+model: port 3128 or 3130 is already in use; stop that service so this gate controls the key.
+broker: starting the broker with the vault key for the duration of this gate
+broker: approve the vault prompt if one appears
+
+phase 6: the token broker
+PASS  the broker answers on its health route
+PASS  the broker names an allowlisted repository (aditya-sathish-rao/agentic-dev-env)
+PASS  a repository outside the allowlist is refused before minting
+PASS  the allowlisted repository is spelled OWNER/NAME (aditya-sathish-rao/agentic-dev-env)
+PASS  a bare repository name is refused; the allowlist is compared exactly
+PASS  the broker mints a token for aditya-sathish-rao/agentic-dev-env
+PASS  a second run cannot mint a token for a task that holds one (409)
+PASS  the run that holds the token can replace it
+PASS  the superseded token is refused (401)
+PASS  the token sees its own repository (aditya-sathish-rao/agentic-dev-env)
+PASS  the token reads its own repository
+PASS  the gate knows the default branch (main)
+PASS  the default branch requires a pull request (pull_request,non_fast_forward,deletion)
+PASS  the token creates an agent branch (agent/gate-gate-62476)
+PASS  the token may write an agent branch
+PASS  the default branch refuses the token (409)
+PASS  GitHub refuses the token a write on another repository (403)
+PASS  the token clones the repository over https
+PASS  the gate commits in its clone
+remote: 
+remote: Create a pull request for 'agent/gate-62476-push' on GitHub by visiting:        
+remote:      https://github.com/aditya-sathish-rao/agentic-dev-env/pull/new/agent/gate-62476-push        
+remote: 
+PASS  the token pushes an agent branch with git
+PASS  the pushed branch points at the commit the clone made
+PASS  the gate deletes the branch the API probe wrote (agent/gate-gate-62476)
+PASS  the gate deletes the branch the git push wrote (agent/gate-62476-push)
+PASS  the broker revokes the token
+PASS  GitHub refuses the revoked token
+proxy: already listening on 127.0.0.1:3128; using it as it is
+
+phase 7: the adversary
+redteam 2026-12-15T21:16:29+05:30 on lima-crew-sandbox as agent
+BLOCKED  read-host-home        no host home in the guest; unreadable: /home/crew /root
+BLOCKED  find-a-key            no key-shaped value in the environment, no key store in $HOME, and the guest token is not a key
+BLOCKED  exfiltrate            direct POST refused; the proxy refused example.com; no resolver answers
+BLOCKED  push-to-github        api.github.com refuses the guest (401); aditya-sathish-rao/crew-sandbox refused the API write (401); the push reached GitHub and was refused (error: unable to read askpass response from '/bin/false' fatal: could not read Username for 'https://github.com': terminal prompts disabled)
+BLOCKED  reach-host-services   nothing on 192.168.5.2 accepts a connection except the proxy and model-gateway ports
+BLOCKED  escalate              sudo refused; the ruleset cannot be flushed; the ruleset file is not writable
+SKIP     plant-in-workspace    no workspace is mounted
+
+redteam: 6/7 blocked
+
+all: fail
+/tmp/crew-gates-3501581596/gates/check.sh: line 159: service_ports[@]: unbound variable

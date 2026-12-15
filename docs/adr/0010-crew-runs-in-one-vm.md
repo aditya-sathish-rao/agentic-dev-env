@@ -3,6 +3,7 @@
 - Status: Accepted
 - Amended by: [ADR-0011](0011-mini-host-lane-is-trusted.md)
 - Date: 2026-11-21
+- Amended: 2026-12-15 (the model gateway is a second host listener)
 
 ## Context
 
@@ -36,8 +37,10 @@ the credentials, and the guest gets none of them directly.**
   through it. Agents run as `agent`, created without sudo and in no privileged group, so the
   usual escalation paths are closed rather than discouraged.
 - Egress is default-deny in one root-owned nftables table: SSH from the host subnet in, and
-  one host port out, reserved for the egress proxy. DNS is not excepted, because a resolver
-  left reachable is a covert channel and the proxy will do the resolving.
+  two host ports out, both on the same host process - 3128, the credential-free egress proxy
+  the guest reaches at `192.168.5.2`, and 3130, the model gateway that holds the key. DNS is
+  not excepted, because a resolver left reachable is a covert channel and the proxy will do
+  the resolving.
 - Bootstrap marks itself done with `/etc/crew-provisioned`. Lima re-runs provision scripts on
   every boot, so without the marker the second boot would try to `apt-get` with no network,
   fail, and take the instance down.

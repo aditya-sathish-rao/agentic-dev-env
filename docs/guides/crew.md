@@ -251,6 +251,22 @@ nix run .#crew-sandbox -- down              # stop the VM and revoke broker toke
 nix run .#crew-sandbox -- destroy           # delete the guest and its disk
 ```
 
+The host proxy and broker are launchd user agents, so on every machine that runs a crew they
+hold `3128` and `3130` from login. `check proxy`, `check model` and `check all` cannot run
+beside them: `check model` refuses while either port is in use ("stop that service so this gate
+controls the key"), and `check proxy` would reuse the deployed keyed listener instead of proving
+a keyless one. Stop both agents first, run the gate, then put them back:
+
+```sh
+launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-proxy
+launchctl bootout gui/$(id -u)/org.nixos.crew-sandbox-broker
+nix run .#crew-sandbox -- check model  # or check proxy, or check all
+nix run .#rebuild
+```
+
+This is the mini's ordinary case, because the mini is the host with the `vm` target and its
+agents start at login.
+
 The CLI has no `shell`, `apply` or `kill` subcommands: use `run -- <command>` for guest commands,
 and follow the upstream README's guest-configuration steps.
 
@@ -348,9 +364,8 @@ What the definition and the two host services guarantee, and what each gate re-p
 
 The VM is replaced, not patched: change its definition in the pinned `crew-sandbox` input, then
 `destroy` and `up`, and run the gate against the new one. `crew-sandbox` is deliberately not in
-`home.packages`, so it never lands on an agent's `PATH`. The host proxy and broker run as
-launchd user agents; the gates start temporary services only where required and stop the
-services they started.
+`home.packages`, so it never lands on an agent's `PATH`. The gates start temporary services only
+where required and stop the services they started.
 
 `check all` runs every phase in one process, which is the only way to catch a boundary
 that holds in isolation and fails in combination. It also runs the allowlist assertions against

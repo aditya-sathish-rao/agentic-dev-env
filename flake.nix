@@ -17,9 +17,10 @@
     pi.url = "github:earendil-works/pi/stable";
 
     crew-sandbox = {
-      # Pinned to a commit rather than v0.1.0: the tag predates `attach`, which the
-      # `vm` target needs. Move this to a tag once one carries it.
-      url = "github:aditya-sathish-rao/crew-sandbox/4137d8755db6e7d8fe2805d00c3af5548d4f16b4";
+      # Pinned to a commit rather than v0.1.0: the only tag predates `attach`, which
+      # the `vm` target needs, and every change since. Move this to a tag once one
+      # carries the current main.
+      url = "github:aditya-sathish-rao/crew-sandbox/c288c84aab8695e95dbebd4bc376a38f7eda08c0";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";

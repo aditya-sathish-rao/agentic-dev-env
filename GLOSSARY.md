@@ -130,7 +130,7 @@ Every config file reaches `$HOME` one of three ways, and the way decides whether
 ```mermaid
 flowchart LR
     Q{"Which kind<br/>of file?"} --> A["Linked file<br/>points at the repo<br/>edit it: instant"]
-    Q --> B["Rendered file<br/>Nix generates it<br/>edit home.nix, rebuild"]
+    Q --> B["Rendered file<br/>Nix generates it<br/>edit the module or<br/>personal.nix, rebuild"]
     Q --> C["Seeded file<br/>written once,<br/>then owned by the app"]
 ```
 

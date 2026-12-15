@@ -13,7 +13,7 @@ Not every config file is delivered the same way. There are three delivery modes,
 flowchart LR
     subgraph REPO["Repo"]
         P["home/... configs<br/>wezterm, nvim, herdr, pi's AGENTS.md, skills"]
-        G["Content written in a module or personal.nix<br/>~/.config/git/config, the model files"]
+        G["Content written in a module or personal.nix<br/>git, ssh, zsh, starship, model files"]
         V["home/.config/vscode/settings.json"]
     end
 
@@ -28,15 +28,15 @@ flowchart LR
     V -- "copied once if missing" --> L3
 
     L1 -. "edit in the repo: instant" .-> L1
-    L2 -. "edit modules/home/home.nix, then nix run .#rebuild" .-> L2
+    L2 -. "edit the module or personal.nix, then nix run .#rebuild" .-> L2
     L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
 ```
 
-| Mode          | Used for                                                                                                                     | To change it                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Linked**    | wezterm, neovim, herdr, pi's `AGENTS.md`, skills                                                                             | Edit the file in the repo. **No rebuild.**                                                      |
-| **Generated** | `~/.config/git/config` from `modules/home/home.nix`; `~/.pi/agent/settings.json`, `~/firstmate/config/*` from `personal.nix` | Edit the module or `personal.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)           |
-| **Seeded**    | VS Code `settings.json`                                                                                                      | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
+| Mode          | Used for                                                                                                                                                                                                                           | To change it                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Linked**    | wezterm, neovim, herdr, pi's `AGENTS.md`, skills                                                                                                                                                                                   | Edit the file in the repo. **No rebuild.**                                                      |
+| **Generated** | `~/.config/git/config`, `~/.zshrc`, `~/.config/starship.toml`, `~/.ssh/config` from `modules/home/home.nix`; `~/.pi/agent/settings.json`, `~/.config/agentic-dev-env/model-key-secret`, `~/firstmate/config/*` from `personal.nix` | Edit the module or `personal.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)           |
+| **Seeded**    | VS Code `settings.json`                                                                                                                                                                                                            | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults |
 
 VS Code is the odd one out because its atomic saves cannot write through a link into the read-only Nix store. See [ADR-0008](../adr/0008-vscode-owns-its-settings.md).
 

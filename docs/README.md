@@ -2,8 +2,8 @@
 
 macOS dev environment as code: [nix-darwin](https://github.com/nix-darwin/nix-darwin) and
 [home-manager](https://github.com/nix-community/home-manager) for everything declarative,
-Homebrew for GUI apps. Config files stay in this repo and are linked into place, so most
-edits need no rebuild.
+Homebrew for GUI apps. Config files stay in this repo and are linked into place on the laptop,
+so most edits there need no rebuild.
 
 ## What you get
 
@@ -25,8 +25,9 @@ edits need no rebuild.
   `~/.ssh/config` (Keychain-backed key).
 
 Config files under `home/` are edited in place in the repo and linked into `$HOME`, so an
-edit needs no rebuild. `~/.config/git/config` is generated instead, because its content is
-written from `home.nix`. The model files (`~/.pi/agent/settings.json`,
+edit needs no rebuild on the laptop. The headless mini copies them into the read-only store
+instead (`crew.liveLinks = false`), so there an edit needs `nix run .#rebuild -- --mini`.
+`~/.config/git/config` is generated instead, because its content is written from `home.nix`. The model files (`~/.pi/agent/settings.json`,
 `~/firstmate/config/crew-dispatch.json` and the two supervision pins) are generated from
 `personal.nix` for the same reason: the model is declared once. VS Code's `settings.json`
 goes the other way: it is seeded once from `home/.config/vscode/settings.json` as a real file
@@ -125,7 +126,8 @@ else the crew needs, firstmate's checkout included, is installed by `nix run .#r
 nix run .#rebuild             # apply config changes (-- --mini on the mini)
 ```
 
-Most edits need no rebuild at all, because config files are linked into the repo. Generated
+Most edits need no rebuild at all on the laptop, because config files are linked into `$HOME`.
+The mini copies them into the store, so there every edit needs a rebuild. Generated
 files are the exception: a VS Code settings change needs `nix run .#rebuild`, and
 `~/.config/git/config` is edited in `home.nix`.
 
@@ -644,9 +646,9 @@ Most of this is no longer needed, because the identity is dynamic.
   `darwinConfigurations` attribute, not the machine hostname, and must agree with the
   `--primary`/`--mini` flag.
 - **Another config.** Add the `$HOME`-relative target and the repo path to the table in
-  `home.nix`, mapped through `config.lib.file.mkOutOfStoreSymlink`, then run
-  `nix run .#rebuild`. A file whose content Nix generates is rendered or seeded instead, depending
-  on whether the application itself writes it.
+  `home.nix`; `crew.liveLinks` decides whether it becomes a link into the checkout or a store
+  copy. Then run `nix run .#rebuild`. A file whose content Nix generates is rendered or seeded
+  instead, depending on whether the application itself writes it.
 - **Homebrew is additive.** `homebrew.onActivation.cleanup = "none"`: `brews` and `casks`
   are installed, an installed one is left at the version it has, and everything else on the
   machine is left alone. The price is that deleting an entry here does not uninstall it -

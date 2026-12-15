@@ -68,11 +68,11 @@ A Nix project with a standard entry file, `flake.nix`, that lists its **inputs**
 
 ### nix-darwin
 
-Declares the **system layer** of macOS: defaults, fonts, the Tailscale daemon and Homebrew. Lives in `configuration.nix` and `tailscale.nix`.
+Declares the **system layer** of macOS: defaults, fonts, the Tailscale daemon and Homebrew. Lives in `modules/darwin/configuration.nix` and `modules/darwin/tailscale.nix`.
 
 ### home-manager
 
-Declares the **user layer**: packages, zsh, starship, git config and the links that put files into `$HOME`. Lives in `home.nix`. It runs _last_ during a rebuild.
+Declares the **user layer**: packages, zsh, starship, git config and the links that put files into `$HOME`. Lives in `modules/home/home.nix`. It runs _last_ during a rebuild.
 
 ### Nix store
 
@@ -103,7 +103,7 @@ The final rebuild step, run as root, that switches the machine to the newly buil
 
 ### agentic-dev-env link
 
-The symlink `~/.agentic-dev-env` that points at the clone. Every config path in this repo resolves through it, so `home.nix` can name files without knowing where the clone lives.
+The symlink `~/.agentic-dev-env` that points at the clone. Every config path in this repo resolves through it, so `modules/home/home.nix` can name files without knowing where the clone lives.
 
 ### Homebrew, brew, cask
 
@@ -140,7 +140,7 @@ A symlink from `$HOME` back into this repo. Edit the file in the repo and the ch
 
 ### rendered file
 
-A file whose content Nix generates, unlike a linked file that only points at the repo. Rendered files need `./rebuild.sh` after an edit. Examples: `~/.config/git/config`, edited in `home.nix`, and the model files (`~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json`, the supervision pins), generated from `personal.nix`.
+A file whose content Nix generates, unlike a linked file that only points at the repo. Rendered files need `./rebuild.sh` after an edit. Examples: `~/.config/git/config`, edited in `modules/home/home.nix`, and the model files (`~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json`, the supervision pins), generated from `personal.nix`.
 
 ### personal.nix
 
@@ -248,7 +248,7 @@ The single copy of the global agent instructions, `home/AGENTS.md`, linked to `~
 
 ### skill
 
-A folder of instructions an agent can load for a kind of work. Everything under `home/.agents/skills` is linked into `~/.agents/skills` and `~/.claude/skills`, so adding one needs **no change to `home.nix`**.
+A folder of instructions an agent can load for a kind of work. Everything under `home/.agents/skills` is linked into `~/.agents/skills` and `~/.claude/skills`, so adding one needs **no change to `modules/home/home.nix`**.
 
 ### principle skill
 
@@ -331,18 +331,18 @@ Architecture Decision Record: a short note in `docs/adr/` explaining one decisio
 
 ## Commands at a glance
 
-| Command                              | What it does                                               |
-| ------------------------------------ | ---------------------------------------------------------- |
-| `./rebuild.sh`                       | Build and apply the whole configuration                    |
-| `mate`                               | Start the first mate and its crew                          |
-| `crew-sandbox run -- <cmd>`          | Run a command in the guest as `agent`                      |
-| `crew-sandbox up` / `down`           | Start or stop the guest; `down` also revokes broker tokens |
-| `crew-sandbox status` / `destroy`    | Inspect or delete the guest                                |
-| `crew-sandbox check broker`          | Mint, scope and revoke a real token against GitHub         |
-| `nix flake update <input>`           | Move one pinned input forward, then rebuild                |
-| `av save <NAME>`                     | Store a secret in Secret Custody                           |
-| `av inject <NAME> -- <cmd>`          | Run a command with a secret for that process only          |
-| `av harden gh` / `av doctor gh`      | Harden the GitHub CLI / check it is healthy                |
-| `av scan`                            | Audit the machine for exposed secrets                      |
-| `.githooks/check --staged` / `--all` | Format and lint changed files / everything                 |
-| `brew uninstall --cask <name>`       | Remove an app you deleted from the config                  |
+| Command                                        | What it does                                               |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| `./rebuild.sh`                                 | Build and apply the whole configuration                    |
+| `mate`                                         | Start the first mate and its crew                          |
+| `nix run .#crew-sandbox -- run -- <cmd>`       | Run a command in the guest as `agent`                      |
+| `nix run .#crew-sandbox -- up` / `down`        | Start or stop the guest; `down` also revokes broker tokens |
+| `nix run .#crew-sandbox -- status` / `destroy` | Inspect or delete the guest                                |
+| `nix run .#crew-sandbox -- check broker`       | Mint, scope and revoke a real token against GitHub         |
+| `nix flake update <input>`                     | Move one pinned input forward, then rebuild                |
+| `av save <NAME>`                               | Store a secret in Secret Custody                           |
+| `av inject <NAME> -- <cmd>`                    | Run a command with a secret for that process only          |
+| `av harden gh` / `av doctor gh`                | Harden the GitHub CLI / check it is healthy                |
+| `av scan`                                      | Audit the machine for exposed secrets                      |
+| `.githooks/check --staged` / `--all`           | Format and lint changed files / everything                 |
+| `brew uninstall --cask <name>`                 | Remove an app you deleted from the config                  |

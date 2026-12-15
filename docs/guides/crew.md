@@ -373,7 +373,7 @@ The VM is replaced, not patched: change its definition in the pinned `crew-sandb
 `home.packages`, so it never lands on an agent's `PATH`. The gates start temporary services only
 where required and stop the services they started.
 
-`check all` runs every phase in one process, which is the only way to catch a boundary
+`check all` runs every guest phase in one process, which is the only way to catch a boundary
 that holds in isolation and fails in combination. It also runs the allowlist assertions against
 the keyed proxy, so `check model` cannot report a key that stays home while the allowlist is
 wrong. The gate stages its scripts in `/run/crew-gate`, a root-owned directory on tmpfs that

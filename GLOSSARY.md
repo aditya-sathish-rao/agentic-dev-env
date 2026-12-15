@@ -232,7 +232,7 @@ How hard a model is asked to think before answering. The default is `high` (`def
 
 ### herdr
 
-The terminal multiplexer that hosts the first mate and crewmates in tabs and panes, and provides the event stream the fleet watcher listens to. Installed by Homebrew.
+The terminal multiplexer that hosts the first mate and crewmates in tabs and panes, and provides the event stream the fleet watcher listens to. Pinned in `nix/crew-tools` and installed by a rebuild.
 
 ### worktree
 

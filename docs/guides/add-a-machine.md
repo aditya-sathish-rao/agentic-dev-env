@@ -130,9 +130,9 @@ examples below use `studio` as the name; substitute yours.
    fails in CI rather than on the machine it names. Add `<name> = [ ... ];` with the targets you
    named in step 2.
 
-The prose that describes the machines as a pair needs a sentence too: `README.md` and
-[host-split-plan.md](../host-split-plan.md) both say "two Macs" in places. The gate checks that
-paths in docs resolve, not that sentences stay true.
+The prose that describes the machines as a pair needs a sentence too:
+[host-split-plan.md](../host-split-plan.md) is written as a two-machine split. The gate checks
+that paths in docs resolve, not that sentences stay true.
 
 ## 6. Rebuild it
 

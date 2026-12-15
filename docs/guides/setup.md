@@ -7,8 +7,8 @@ Part of the [agentic-dev-env README](../../README.md), which indexes every guide
 
 ## What you get
 
-- **Packages (nix):** ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the agent harness `pi` (from its own flake input), the Swift linters `swiftlint` and `swift-format` (both run with `--strict`), and the formatters and linters the commit hook runs: nixfmt, shfmt, stylua, prettier, taplo, statix, deadnix, shellcheck, selene.
-- **Apps (Homebrew):** wezterm, Visual Studio Code, Node, Automic Vault (`av`, which holds every secret this machine needs), and the `automic-vault/isotopes/gh-cli` isotope that `av harden gh` installs. herdr is not here: it is pinned in `nix/crew-tools` like the rest of the crew tooling, so the guest can run the same bytes without Homebrew.
+- **Packages (nix):** ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the agent harness `pi` (from its own flake input), Node, the Swift linters `swiftlint` and `swift-format` (both run with `--strict`), and the formatters and linters the commit hook runs: nixfmt, shfmt, stylua, prettier, taplo, statix, deadnix, shellcheck, selene.
+- **Apps (Homebrew):** wezterm, Visual Studio Code, Automic Vault (`av`, which holds every secret this machine needs), and the `automic-vault/isotopes/gh-cli` isotope that `av harden gh` installs. herdr and Node are not here: herdr is pinned in `nix/crew-tools` and Node comes from `nixpkgs`, so the guest can run the same bytes without Homebrew.
 - **Shell:** zsh with autosuggestions and syntax highlighting, the starship prompt, git aliases, the `mate` alias, and `~/.local/bin` on `PATH` (exported from `.zshrc`, because macOS `path_helper` rewrites `PATH` after `.zshenv`).
 - **Configs:** wezterm, neovim, herdr, VS Code (font, terminal font, formatters), pi's agent directory (`~/.pi/agent/settings.json` is generated from `personal.nix` and owns the default model, `AGENTS.md` holds the global instructions), user-level skills under `~/.agents/skills` and `~/.claude/skills`, `~/.config/git/config` (resets Apple's ambient credential helper) and `~/.ssh/config` (Keychain-backed key).
 
@@ -84,12 +84,12 @@ The rebuild is idempotent and is the only entry point, on a fresh machine and on
 ## Step 3: check the crew's tools
 
 Nothing to install. The rebuild already installed the crew's CLIs from Nix: the five `-axi`
-CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`, herdr, graphify and the `nodejs_24`
-they run on, all pinned in [`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix). Check
-they resolve into your profile:
+CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`, herdr and graphify, all pinned in
+[`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix), plus the `nodejs_24` from nixpkgs
+that the npm CLIs run on. Check they resolve into your profile:
 
 ```bash
-for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi treehouse no-mistakes; do
+for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi chrome-devtools-mcp treehouse no-mistakes herdr graphify node; do
   printf '%s\t%s\n' "$t" "$(command -v "$t")"
 done
 ```

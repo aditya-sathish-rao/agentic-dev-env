@@ -11,13 +11,13 @@ machine is a name in a file, not a weekend - and who wants to ship with agents i
 
 ## What you get
 
-| Group        | What lands on the machine                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| **Packages** | ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the harness `pi`, formatters and linters  |
-| **Apps**     | WezTerm, VS Code, herdr, Node, Automic Vault (`av`, which holds every secret), hardened `gh` CLI |
-| **Shell**    | zsh with autosuggestions, syntax highlighting and starship, git aliases, `mate`                  |
-| **Configs**  | wezterm, neovim, herdr, VS Code, pi's agent directory and model, skills, git and ssh             |
-| **The crew** | `mate` → first mate → one crewmate per task, each in its own herdr tab and worktree              |
+| Group        | What lands on the machine                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| **Packages** | ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the harness `pi`, herdr, Node, formatters and linters |
+| **Apps**     | WezTerm, VS Code, Automic Vault (`av`, which holds every secret), hardened `gh` CLI                          |
+| **Shell**    | zsh with autosuggestions, syntax highlighting and starship, git aliases, `mate`                              |
+| **Configs**  | wezterm, neovim, herdr, VS Code, pi's agent directory and model, skills, git and ssh                         |
+| **The crew** | `mate` → first mate → one crewmate per task, each in its own herdr tab and worktree                          |
 
 ```mermaid
 flowchart TB
@@ -61,8 +61,10 @@ one guide and one ADR, so change it there.
 What is deliberately **not** guarded, and why:
 
 - **The host lane has no boundary.** A crewmate on `host` runs as you: your files, your `gh`
-  token, your network. Accepted for a dedicated machine with scoped credentials
-  ([ADR-0011](docs/adr/0011-mini-host-lane-is-trusted.md)). The VM is the lane for untrusted work.
+  token, your network. That is the default on `primary`, with no acceptance decision behind it.
+  The mini's host lane is accepted because the mini is dedicated and its credentials are scoped
+  to it ([ADR-0011](docs/adr/0011-mini-host-lane-is-trusted.md)); a machine that holds personal
+  data needs a new decision. The VM is the lane for untrusted work.
 - **The Homebrew prefix stays writable by your account**, so `brew` needs no `sudo` and a program
   in it is yours to replace
   ([ADR-0016](docs/adr/0016-homebrew-prefix-stays-writable-bounded-at-the-account.md)).
@@ -76,14 +78,15 @@ What is deliberately **not** guarded, and why:
 
 One place per kind of change; each row links to the guide that owns it.
 
-| To change                                | Where it lives, and who owns it                                                                                             |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Model, provider, key name, App ids, fork | `personal.nix`, from `personal.nix.example` ([setup](docs/guides/setup.md#your-personal-values-personalnix))                |
-| A value that differs on one machine      | `personal.<host>.nix` ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs))                 |
-| A config file, app, model or secret      | `modules/home/home.nix`, `modules/darwin/`, `personal.nix` ([day to day](docs/guides/day-to-day.md#day-to-day-cheat-sheet)) |
-| A skill, for every machine or for one    | `home/.agents/skills*` ([adding a skill](docs/adding-a-skill.md))                                                           |
-| Another user, home or host               | nothing: identity is read from the environment ([adapting](docs/guides/adapting.md))                                        |
-| A third machine                          | `hosts/_template/` ([adding a machine](docs/guides/add-a-machine.md))                                                       |
+| To change                                | Where it lives, and who owns it                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model, provider, key name, App ids, fork | `personal.nix`, from `personal.nix.example` ([setup](docs/guides/setup.md#your-personal-values-personalnix))                                           |
+| A value that differs on one machine      | `personal.<host>.nix` ([adding a machine](docs/guides/add-a-machine.md#3-add-what-only-this-machine-needs))                                            |
+| A config file, app or model              | `modules/home/home.nix`, `modules/darwin/`, `personal.nix` ([day to day](docs/guides/day-to-day.md#day-to-day-cheat-sheet))                            |
+| A secret's value                         | `av save NAME` in Automic Vault, never a repo file ([secrets](docs/guides/secrets.md), [day to day](docs/guides/day-to-day.md#day-to-day-cheat-sheet)) |
+| A skill, for every machine or for one    | `home/.agents/skills*` ([adding a skill](docs/adding-a-skill.md))                                                                                      |
+| Another user, home or host               | nothing: identity is read from the environment ([adapting](docs/guides/adapting.md))                                                                   |
+| A third machine                          | `hosts/_template/` ([adding a machine](docs/guides/add-a-machine.md))                                                                                  |
 
 Files under `home/` are linked, so editing them needs no rebuild; anything personal is a value in
 the gitignored `personal.nix`. [Day to day](docs/guides/day-to-day.md) has the full table.

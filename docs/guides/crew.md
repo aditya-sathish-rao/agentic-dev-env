@@ -103,16 +103,21 @@ Every tool binary is a Nix derivation; firstmate is the one mutable tree. The re
 
 - **One data file.** [`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix) holds a version
   and hash per artifact: the five `-axi` CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`,
-  herdr, graphify, and `nodejs_24`, the one runtime they all run on.
+  herdr and graphify. Its `node = "24.22.1"` scalar is version-only and nothing reads it: the
+  packages use `nodejs_24` from nixpkgs, the one Node runtime the npm CLIs run on.
 - **Built, not installed.** npm CLIs are built from the published tarball with no registry
-  access at build or run time; the two release binaries are fetched by per-system hash from
-  their published `checksums.txt`. Nothing runs `npm install -g` or `curl | sh`.
+  access at build or run time. Three binaries carry a per-system hash: `treehouse` and
+  `no-mistakes` come from their published `checksums.txt`, and herdr is a bare binary from its
+  own org, `herdrdev`. graphify is built from its GitHub tag. Nothing runs `npm install -g` or
+  `curl | sh`.
 - **The daemon moves with them.** `no-mistakes` is declared as a `launchd.agents` entry that
   points at the store binary, so bumping the tool moves its daemon too.
 
 ### Bumping a crew tool
 
-Do not edit `pins.nix` by hand. Run the one writer:
+Do not edit `pins.nix` by hand for anything the writer covers. `update.sh` covers the npm tools,
+treehouse, no-mistakes and graphify; herdr is not covered by it, so its pin is edited by hand
+until a writer handles it. Run the writer:
 
 ```sh
 nix run .#update-pins -- gh-axi 0.1.52   # or with no version, the latest that passes
@@ -152,7 +157,7 @@ rm -rf ~/.no-mistakes/bin
 Then confirm every tool resolves under `/etc/profiles/per-user/<user>/bin`:
 
 ```sh
-for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi treehouse no-mistakes; do
+for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi chrome-devtools-mcp treehouse no-mistakes herdr graphify node; do
   printf '%s\t%s\n' "$t" "$(command -v "$t")"
 done
 ```
@@ -175,8 +180,9 @@ Worktrees isolate git state, not authority. A crewmate runs as you: your files, 
 your network. The `vm` target is the one thing that changes that, and which targets a machine
 offers is `crew.targets` in its host file.
 
-- **`host`**: the crew runs in the operator's own macOS account. **No boundary.** Accepted on
-  the mini, a dedicated machine whose credentials are scoped to it
+- **`host`**: the crew runs in the operator's own macOS account. **No boundary.** On `primary`
+  that means the crew has your files and credentials, and no decision accepts it. The mini's
+  host lane is accepted because the mini is dedicated and its credentials are scoped to it
   ([ADR-0011](../adr/0011-mini-host-lane-is-trusted.md)).
 - **`vm`**: the crew runs in the Lima guest as `agent`, and the guest kernel, its nftables rules
   and the host proxy are the boundary ([ADR-0010](../adr/0010-crew-runs-in-one-vm.md)).

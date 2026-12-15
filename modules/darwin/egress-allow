@@ -1,0 +1,44 @@
+# The hosts the crew-sandbox egress proxy admits, declared here instead of taken
+# from the example compiled into the pinned binary. `modules/darwin/crew-sandbox.nix`
+# installs this file into the Nix store and hands it to the proxy as
+# `--egress-allow`.
+#
+# The format is the one the proxy parses: one hostname per line, `#` starts a
+# comment, blank lines are ignored. A line beginning with a dot would admit that
+# domain and every subdomain of it; no line here does, so each line is exactly one
+# host. Anything not named here is refused, and the guest's firewall sends every
+# packet that is not the proxy port nowhere, so this file is the only place egress
+# widens. Ports 443 and 80 are the only ones open, and the proxy resolves each name
+# on the host, so a hostname is all a line can be.
+#
+# Every entry carries its reason, in one of two forms. `evidence:` means this
+# repository proves the need: a flake input, a tool the guest is built with, or the
+# model upstream personal.nix names. `provisional:` means the need is expected from
+# the work the crew runs in the guest but nothing here proves it yet, so the guest
+# run of task C5 (docs/agentic-dev-env-task-list.md) is what confirms the line or
+# deletes it. `checks.aarch64-darwin.crew-sandbox-egress-allow` fails when a line
+# lacks a reason, is not one host, or is not the file the service is given.
+#
+# Deliberately absent, though the binary's example names them: herdr.dev and
+# pi.dev (both are built by `nix run .#rebuild` on the host and reach the guest from
+# the Nix store), raw.githubusercontent.com and the githubusercontent release and
+# object CDNs (no tracked build fetches from them), releases.nixos.org and the
+# distribution archives (the guest installs Nix and apt packages during `up`, while
+# egress is still open; nothing installs afterwards), and every wildcard - the
+# example's `.nixos.org` and `.registry.npmjs.org` are spelled out as the exact
+# hosts below.
+
+# The model upstream `model.upstream` names today.
+api.deepseek.com          # provisional: named by personal.nix, but `pi` reaches it through the host gateway, so a direct guest call is unproven.
+
+# GitHub: clone, push, and the API `gh` calls.
+github.com                # evidence: `git` clones and pushes the work; git and gh are in the guest's toolchain (lib/guest-home.nix).
+api.github.com            # evidence: `gh` drives the REST API to open pull requests and read issues.
+codeload.github.com       # evidence: every `github:` input in flake.nix is fetched as a tarball from here, and the guest builds its home with its own Nix.
+
+# The package registries the guest builds from.
+cache.nixos.org           # evidence: the binary cache of the pinned nixpkgs; the guest's own Nix substitutes every build from it.
+registry.npmjs.org        # provisional: npm installs for the Node 24 projects; nodejs_24 is pinned, no guest npm install is proven yet.
+index.crates.io           # provisional: cargo's sparse registry index, read by any Rust build in the guest.
+static.crates.io          # provisional: the crate tarballs that index points at; a Rust build reads both.
+crates.io                 # provisional: the registry's own API (cargo search, cargo publish); not a build need, so C5 deletes it unless a task calls it.

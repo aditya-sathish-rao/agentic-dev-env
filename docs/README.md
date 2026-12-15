@@ -394,10 +394,18 @@ What the definition and the two host services guarantee, and what each gate re-p
 - **Egress is default-deny, and one allowlist wide.** One root-owned nftables table drops
   everything except SSH from the host subnet and one port on the host. That port is
   `crew-sandbox proxy`: a CONNECT proxy holding no credentials, which refuses any destination
-  [the pinned egress allowlist](https://github.com/aditya-sathish-rao/crew-sandbox/blob/v0.1.0/internal/allowlist/egress-allow.example) does not name, and allows
+  [the declared egress allowlist](../modules/darwin/egress-allow) does not name, and allows
   exactly two shapes of traffic to a named host: a TLS tunnel on 443 and a plain request on 80. DNS is closed with the rest of the internet rather than left open as
   a covert channel. The proxy binds `127.0.0.1`, which the guest reaches at `192.168.5.2`
   because Lima forwards loopback to the guest's gateway, so nothing is exposed to the LAN.
+- **The allowlist is declared here, one host and one reason per line.**
+  `modules/darwin/crew-sandbox.nix` copies `modules/darwin/egress-allow` into the Nix store
+  and passes it as `--egress-allow`, so the proxy enforces this repository's list and never
+  the example compiled into the pinned binary. Every line names the concrete need it serves,
+  marked `evidence:` where something here proves it or `provisional:` where only the guest run
+  of task C5 can. Each line is an exact host: no wildcard, no bare TLD, nothing broader than
+  the work needs. `checks.aarch64-darwin.crew-sandbox-egress-allow` fails when a line has no
+  reason, is not one host, or is not the file the proxy is given.
 - **The allowlist names hosts, and the proxy enforces the name.** An allowlisted destination
   is not enough on its own, because one CDN address can serve thousands of unrelated sites.
   So over plain HTTP the proxy discards the guest's `Host` and sets it from the destination,

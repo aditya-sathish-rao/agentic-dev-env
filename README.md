@@ -4,7 +4,7 @@ A whole macOS dev machine, defined as code, with a crew of AI coding agents on t
 
 Run one command on a fresh Mac and it builds itself: shell, terminal, editor, CLI tools, GUI
 apps, secrets handling, and a crew you can hand a request to instead of driving one agent at a
-time. Config files stay in this repo and are linked into `$HOME`, so most changes need no
+time. Most config files stay in this repo and are linked into `$HOME`, so most changes need no
 rebuild. It is for anyone starting from nothing who wants a reproducible machine - a second
 machine is a name in a file, not a weekend - and who wants to ship with agents in parallel.
 [GLOSSARY.md](GLOSSARY.md) defines the words used here in their own narrow sense.
@@ -32,7 +32,7 @@ flowchart TB
         CFG --> USR["User<br/>packages, zsh, linked configs"]
         CREW["mate → first mate<br/>→ one crewmate per task"]
     end
-    DOT -. "linked: no rebuild" .-> USR
+    DOT -. "most linked: no rebuild" .-> USR
     You --> CREW
     AV[("Automic Vault<br/>every secret")] -. "av inject, one launch" .-> CREW
     CREW --> LLM["Model API"]
@@ -88,8 +88,11 @@ One place per kind of change; each row links to the guide that owns it.
 | Another user, home or host               | nothing: identity is read from the environment ([adapting](docs/guides/adapting.md))                                                                   |
 | A third machine                          | `hosts/_template/` ([adding a machine](docs/guides/add-a-machine.md))                                                                                  |
 
-Files under `home/` are linked, so editing them needs no rebuild; anything personal is a value in
-the gitignored `personal.nix`. [Day to day](docs/guides/day-to-day.md) has the full table.
+Most files under `home/` are linked, so editing them needs no rebuild. VS Code's `settings.json`
+is the exception: it is seeded once and then owned by VS Code, so delete the real file and
+rebuild. Anything personal is a value in the gitignored `personal.nix` or a per-host
+`personal.<host>.nix` overlay. [Day to day](docs/guides/day-to-day.md#how-config-files-reach-your-machine)
+has the full delivery table.
 
 ## Setup
 
@@ -124,7 +127,7 @@ identity.nix            username, home and host, read from the environment
 rebuild.sh              what nix run .#rebuild runs, with the rules in scripts/lib/
 hosts/                  one directory per machine: primary, mini, _template for a third
 modules/                darwin (system, crew targets, sandbox), home (user), guest (the VM)
-home/                   config files that get linked: wezterm, nvim, herdr, vscode, pi, skills
+home/                   app configs, skills and AGENTS.md; most linked
 nix/                    the personal.nix loader, and crew-tools (pins and builders)
 checks/, tests/         the invariants and tests nix run .#check runs
 docs/                   guides/ (one per topic), adr/ (one per decision), and plans

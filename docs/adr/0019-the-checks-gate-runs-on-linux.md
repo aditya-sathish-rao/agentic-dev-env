@@ -29,9 +29,9 @@ in the log instead of silently disappearing after 15 minutes. It is not `concurr
 the reason above. It is not a workflow fault: zero steps ran, and the same workflow file
 and the same commit's Linux jobs (`gitleaks`, `guest`) succeeded seconds later.
 
-`crew-sandbox` had already recorded the same conclusion in its own
-`.github/workflows/ci.yml`: "GitHub cancels such a job when it cannot acquire a runner,
-which leaves the change with no verdict at all."
+The `crew-sandbox` repository had already written the same conclusion down in a comment on
+its own CI job: "GitHub cancels such a job when it cannot acquire a runner, which leaves
+the change with no verdict at all."
 
 A gate whose failure mode is "no verdict" cannot be the gate. Every step of `checks` is
 format, lint, test or _evaluation_, and both Darwin configurations evaluate to text on any

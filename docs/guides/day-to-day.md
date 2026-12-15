@@ -12,8 +12,8 @@ Not every config file is delivered the same way. There are three delivery modes,
 ```mermaid
 flowchart LR
     subgraph REPO["Repo"]
-        P["home/... configs<br/>wezterm, nvim, herdr, pi, skills"]
-        G["Content written in modules/home/home.nix<br/>~/.config/git/config"]
+        P["home/... configs<br/>wezterm, nvim, herdr, pi's AGENTS.md, skills"]
+        G["Content written in a module or personal.nix<br/>git, ssh, zsh, starship, model files"]
         V["home/.config/vscode/settings.json"]
     end
 
@@ -28,15 +28,15 @@ flowchart LR
     V -- "copied once if missing" --> L3
 
     L1 -. "edit in the repo: instant" .-> L1
-    L2 -. "edit modules/home/home.nix, then nix run .#rebuild" .-> L2
+    L2 -. "edit the module or personal.nix, then nix run .#rebuild" .-> L2
     L3 -. "VS Code edits it directly.<br/>Delete it and rebuild to reset" .-> L3
 ```
 
-| Mode          | Used for                                                                   | To change it                                                                                                        |
-| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Linked**    | wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config | Edit the file in the repo. **No rebuild on the laptop.** On the mini, `nix run .#rebuild -- --mini` after the edit. |
-| **Generated** | `~/.config/git/config`                                                     | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                    |
-| **Seeded**    | VS Code `settings.json`                                                    | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults                     |
+| Mode          | Used for                                                                                                                                                                                                                                                                         | To change it                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Linked**    | wezterm, neovim, herdr, pi's `AGENTS.md`, skills                                                                                                                                                                                                                                 | Edit the file in the repo. **No rebuild on the laptop.** On the mini, `nix run .#rebuild -- --mini` after the edit. |
+| **Generated** | `~/.config/git/config`, `~/.zshrc`, `~/.config/starship.toml`, `~/.ssh/config` from `modules/home/home.nix`; `~/.pi/agent/settings.json`, `~/.config/agentic-dev-env/model-key-secret`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins from `personal.nix` | Edit the module or `personal.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                               |
+| **Seeded**    | VS Code `settings.json`                                                                                                                                                                                                                                                          | VS Code owns it after the first seed. Delete it and run `nix run .#rebuild` to restore defaults                     |
 
 Where a linked file points is the one thing the two machines disagree about, and
 `crew.liveLinks` is that switch ([crew-targets.nix](../../modules/darwin/crew-targets.nix)).
@@ -82,12 +82,12 @@ nix run .#check -- --staged  # changed files, what the hook runs
 | I want to...                                                                                 | Do this                                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Apply a change to `modules/home/home.nix`, `modules/darwin/configuration.nix` or `flake.nix` | `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                                                    |
-| Change wezterm, neovim, herdr, pi or skill configs                                           | Edit the file under `home/`. No rebuild on the laptop; `nix run .#rebuild -- --mini` after the edit on the mini                                                                                  |
-| Change the default model                                                                     | Edit `personal.nix`, then `nix run .#rebuild`                                                                                                                                                    |
+| Change wezterm, neovim, herdr, pi's `AGENTS.md` or skill configs                             | Edit the file under `home/`. No rebuild on the laptop; `nix run .#rebuild -- --mini` after the edit on the mini                                                                                  |
+| Change the default model                                                                     | Edit `personal.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                          |
 | Change VS Code settings                                                                      | Edit `home/.config/vscode/settings.json`, delete `~/Library/.../settings.json` (the real file), then `nix run .#rebuild`                                                                         |
 | Change git config                                                                            | Edit `modules/home/home.nix`, then `nix run .#rebuild` (`-- --mini` on the mini)                                                                                                                 |
 | Update pi                                                                                    | `nix flake update pi`, then `nix run .#rebuild` (`-- --mini` on the mini). **Do not** run `pi update pi`: the installed copy lives in the read-only store                                        |
-| Update the Automic Vault tap                                                                 | `nix flake update automic-vault-tap`, `nix run .#rebuild`, then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                                                     |
+| Update the Automic Vault tap                                                                 | `nix flake update automic-vault-tap`, `nix run .#rebuild` (`-- --mini` on the mini), then `brew upgrade --cask automic-vault/isotopes/automic-vault` (never automatic)                           |
 | Add a skill for every machine                                                                | Add a directory under `home/.agents/skills`. No `modules/home/home.nix` change; the mini needs a rebuild to copy it                                                                              |
 | Add a skill for one machine only                                                             | Add a directory under `home/.agents/skills-primary` or `home/.agents/skills-mini`. No `modules/home/home.nix` change; the mini needs a rebuild to copy it                                        |
 | Add a new config file                                                                        | Add a `$HOME`-relative target and repo path to the link table in `modules/home/home.nix`; `crew.liveLinks` picks a live link or a store copy. Then `nix run .#rebuild` (`-- --mini` on the mini) |

@@ -130,9 +130,9 @@ examples below use `studio` as the name; substitute yours.
    fails in CI rather than on the machine it names. Add `<name> = [ ... ];` with the targets you
    named in step 2.
 
-The prose that describes the machines as a pair needs a sentence too: `docs/README.md` and
-[host-split-plan.md](../host-split-plan.md) both say "two Macs" in places. The gate checks that
-paths in docs resolve, not that sentences stay true.
+The prose that describes the machines as a pair needs a sentence too:
+[host-split-plan.md](../host-split-plan.md) is written as a two-machine split. The gate checks
+that paths in docs resolve, not that sentences stay true.
 
 ## 6. Rebuild it
 
@@ -140,19 +140,20 @@ paths in docs resolve, not that sentences stay true.
 ./rebuild.sh --<name>
 ```
 
-The first run on a fresh Mac does everything [docs/README.md](../README.md) lists: installs
+The first run on a fresh Mac does everything [the setup guide](setup.md) lists: installs
 Determinate Nix if it is missing, links the clone to `~/.agentic-dev-env`, clones firstmate,
 builds as you and activates as root. The host target refuses a checkout with modified tracked
 files, and it builds `origin/main` only, because a crewmate on that machine can edit the tree
 root later activates; `--allow-dirty` exists on `primary` alone. See
 [ADR-0004](../adr/0004-build-as-user-activate-as-root.md).
 
-Then the manual steps in [docs/README.md](../README.md) still apply on that machine: start
-Automic Vault, install its CLI, store the model key, allow the launcher, harden `gh`, and add its
-SSH key where the machine needs one. A machine that runs the guest runs `crew-sandbox up` and
-then the sandbox gate described in [docs/README.md](../README.md); a machine that runs the crew's
-host lane needs `nix run .#check` to pass and the no-mistakes daemon to come up from its launchd
-agent.
+Then the manual steps on that machine are the same ones: start Automic Vault, install its CLI,
+store the model key, allow the launcher, harden `gh`, and add its SSH key where the machine
+needs one, all in [the setup guide](setup.md#step-4-automic-vault-manual-steps-once-per-mac). A
+machine that runs the guest runs `nix run .#crew-sandbox -- up` and then the sandbox gate
+described in [the crew guide](crew.md#where-the-crew-runs); a machine that runs the crew's host
+lane needs
+`nix run .#check` to pass and the no-mistakes daemon to come up from its launchd agent.
 
 ## 7. Confirm it
 

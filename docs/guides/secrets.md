@@ -29,10 +29,10 @@ flowchart LR
     end
 ```
 
-Pi reads its model key from `MODEL_API_KEY`, and `av inject` supplies it for the life of one process. There is no pi hardener, so the launch is where the key enters. The reasoning is in [ADR-0005](../adr/0005-pi-only-harness.md). `mate` expands to:
+Pi reads its model key from the secret named by `model.keySecret` in `personal.nix` (`MODEL_API_KEY` in the example), and `av inject` supplies it for the life of one process. There is no pi hardener, so the launch is where the key enters. The reasoning is in [ADR-0005](../adr/0005-pi-only-harness.md). `mate` expands to:
 
 ```bash
-av inject +MODEL_API_KEY -- env FM_BACKEND=herdr pi
+av inject +<model.keySecret> -- env FM_BACKEND=herdr pi
 ```
 
 If a secret ever reaches git history, a stale file or a log, **rotate it at the provider** and `av save` the new value. Rewriting history is not a fix, because the old value stays readable wherever it was copied.
@@ -48,7 +48,7 @@ Need a new tool that uses a secret? Start it through `av inject`, not an exporte
 | --------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `gh-cli-keychain-access`: gh token readable by `security` | HIGH         | Fixed: the isotope is declared and `av harden gh` gates the command (see [Step 4](setup.md#step-4-automic-vault-manual-steps-once-per-mac), item 5) |
 | `git-credential-fill`: ambient helper for github.com      | HIGH         | Fixed: `~/.config/git/config` resets Apple's `osxkeychain` helper, the cached `github.com` item is gone, remotes use SSH                            |
-| `emudhra`: CA bundled in `/usr/local/bin/node`            | HIGH         | Fixed: the stale standalone Node 22 was removed and `node` comes from Homebrew                                                                      |
+| `emudhra`: CA bundled in `/usr/local/bin/node`            | HIGH         | Fixed: the stale standalone Node 22 was removed; `node` is now `nodejs_24` from this repo's profile                                                 |
 | `openssh`: `~/.ssh/id_ed25519` has no passphrase          | HIGH         | Manual: see [Step 4](setup.md#step-4-automic-vault-manual-steps-once-per-mac), item 6                                                               |
 | `sudo` without Touch ID                                   | medium       | Fixed: `security.pam.services.sudo_local.touchIdAuth` writes `/etc/pam.d/sudo_local`                                                                |
 | OpenRouter key in `~/.claude/settings.json`               | not detected | Fixed: moved to Automic Vault and injected by `mate`; that file is no longer tracked                                                                |

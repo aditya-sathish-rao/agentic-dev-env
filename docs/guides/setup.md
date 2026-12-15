@@ -7,10 +7,10 @@ Part of the [agentic-dev-env README](../../README.md), which indexes every guide
 
 ## What you get
 
-- **Packages (nix):** ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the agent harness `pi` (from its own flake input), the Swift linters `swiftlint` and `swift-format` (both run with `--strict`), and the formatters and linters the commit hook runs: nixfmt, shfmt, stylua, prettier, taplo, statix, deadnix, shellcheck, selene.
-- **Apps (Homebrew):** wezterm, Visual Studio Code, Node, Automic Vault (`av`, which holds every secret this machine needs), and the `automic-vault/isotopes/gh-cli` isotope that `av harden gh` installs. herdr is not here: it is pinned in `nix/crew-tools` like the rest of the crew tooling, so the guest can run the same bytes without Homebrew.
+- **Packages (nix):** ripgrep, fd, fzf, jq, lazygit, neovim, Hack Nerd Font, the agent harness `pi` (from its own flake input), Node, the Swift linters `swiftlint` and `swift-format` (both run with `--strict`), and the formatters and linters the commit hook runs: nixfmt, shfmt, stylua, prettier, taplo, statix, deadnix, shellcheck, selene.
+- **Apps (Homebrew):** wezterm, Visual Studio Code (primary only), Automic Vault (`av`, which holds every secret this machine needs), and the `automic-vault/isotopes/gh-cli` isotope that `av harden gh` installs. herdr and Node are not here: herdr is pinned in `nix/crew-tools` and Node comes from `nixpkgs`, so the guest can run the same bytes without Homebrew.
 - **Shell:** zsh with autosuggestions and syntax highlighting, the starship prompt, git aliases, the `mate` alias, and `~/.local/bin` on `PATH` (exported from `.zshrc`, because macOS `path_helper` rewrites `PATH` after `.zshenv`).
-- **Configs:** wezterm, neovim, herdr, VS Code (font, terminal font, formatters), pi's agent directory (`~/.pi/agent/settings.json` is generated from `personal.nix` and owns the default model, `AGENTS.md` holds the global instructions), user-level skills under `~/.agents/skills` and `~/.claude/skills`, `~/.config/git/config` (resets Apple's ambient credential helper) and `~/.ssh/config` (Keychain-backed key).
+- **Configs:** wezterm, neovim, herdr, VS Code (primary only; font, terminal font, formatters), pi's agent directory (`~/.pi/agent/settings.json` is generated from `personal.nix` and owns the default model, `AGENTS.md` holds the global instructions), user-level skills under `~/.agents/skills` and `~/.claude/skills`, `~/.config/git/config` (resets Apple's ambient credential helper) and `~/.ssh/config` (Keychain-backed key).
 
 ## Before you start
 
@@ -43,14 +43,13 @@ flowchart TD
     D -- "no" --> D1["Installer starts and the script stops.<br/>Re-run nix run .#rebuild when it finishes"]
     D1 --> C
     D -- "yes" --> E["Build and activate<br/>one sudo prompt"]
-    E --> F["3. Open a new terminal"]
-    F --> G["4. Install companion CLIs<br/>npm and installer scripts"]
-    G --> H["5. Automic Vault manual steps"]
-    H --> I["6. Run mate"]
-    I --> J{"Any MISSING: lines?"}
-    J -- "yes" --> J1["Approve the install or upgrade it offers"]
-    J1 --> I
-    J -- "no" --> K(["Ready"])
+    E --> F["3. Open a new terminal<br/>and check the crew's tools"]
+    F --> G["4. Automic Vault manual steps"]
+    G --> H["5. Run mate"]
+    H --> I{"Any MISSING: lines?"}
+    I -- "yes" --> I1["Run nix run .#rebuild"]
+    I1 --> H
+    I -- "no" --> K(["Ready"])
 ```
 
 ## Step 1: clone this repo and set your values
@@ -71,32 +70,34 @@ nix run .#rebuild             # this Mac; on the headless Mac mini: nix run .#re
 
 Every command a person runs here is a flake app. An app needs nix and nothing else, so a fresh machine installs no second tool to be able to run one, and no README command can drift from the script behind it: each app is a two-line wrapper around the script that already owns the behaviour.
 
-| Run                                         | To                                                                                                    |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `nix run .#rebuild`                         | build and activate this machine; `nix run .#rebuild -- --mini` on the mini                            |
-| `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode                         |
-| `nix run .#update-pins -- <tool> [version]` | the only writer of the crew tool pins                                                                 |
-| `nix run .#verify-mini`                     | the mini's health check: one PASS, FAIL or SKIP line per check, and a non-zero exit if anything fails |
-| `nix run .#tag-known-good`                  | record this commit as known-good on this machine, after both of the checks above passed               |
+| Run                                         | To                                                                                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `nix run .#rebuild`                         | build and activate this machine; `nix run .#rebuild -- --mini` on the mini                                                   |
+| `nix run .#check`                           | the whole repo gate; `nix run .#check -- --staged` for the commit hook's mode                                                |
+| `nix run .#update-pins -- <tool> [version]` | bump the npm tools, treehouse, no-mistakes and graphify; herdr is pinned by hand ([crew guide](crew.md#bumping-a-crew-tool)) |
+| `nix run .#verify-mini`                     | the mini's health check: one PASS, FAIL or SKIP line per check, naming the one that is down, and exit 1 if anything fails    |
+| `nix run .#tag-known-good`                  | record this commit as known-good on this machine, after the health check and the full gate have passed                       |
 
 Run one from anywhere inside the clone, and put its own arguments after `--`, which is how `nix run` separates its flags from the app's. A Mac with no nix yet is the one exception, because there is nothing to evaluate a flake with: the first rebuild is the script itself, `./rebuild.sh`, which installs Determinate Nix and takes over from there.
 
 The rebuild is idempotent and is the only entry point, on a fresh machine and on an existing one. With no flag it builds `primary`, so a bare `nix run .#rebuild` is right on the Mac you sit at; on the mini, pass `--mini` after `--`. It installs Determinate Nix when the machine has none, then clones [firstmate](https://github.com/kunchenguid/firstmate) from `personal.nix`'s `firstmate.fork` to `~/firstmate` over HTTPS, adds upstream as a second remote and pins the clone to `home/firstmate/expected-commit`. Only then does it build and activate, so a fresh machine never needs a manual clone first. After that first clone the tree is firstmate's own: `/updatefirstmate` is what moves it. See [How a rebuild works](#how-a-rebuild-works) for the rest. When it finishes, **open a new terminal**.
 
-## Step 3: install the companion CLIs (manual, once)
+## Step 3: check the crew's tools
 
-Firstmate's helper CLIs are not in nixpkgs, so they come from their own installers. This machine runs gh-axi 0.1.51, chrome-devtools-axi 0.1.46, tasks-axi 0.2.6, quota-axi 0.1.69, lavish-axi 0.1.97, treehouse 3.1.8 and no-mistakes v1.106.1.
+Nothing to install. The rebuild already installed the crew's CLIs from Nix: the five `-axi`
+CLIs, `chrome-devtools-mcp`, `treehouse`, `no-mistakes`, herdr and graphify, all pinned in
+[`nix/crew-tools/pins.nix`](../../nix/crew-tools/pins.nix), plus the `nodejs_24` from nixpkgs
+that the npm CLIs run on. Check they resolve into your profile:
 
 ```bash
-npm install -g gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi
-gh-axi setup hooks && chrome-devtools-axi setup hooks && lavish-axi setup hooks
-curl -fsSL https://kunchenguid.github.io/treehouse/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh
+for t in gh-axi chrome-devtools-axi tasks-axi quota-axi lavish-axi chrome-devtools-mcp treehouse no-mistakes herdr graphify node; do
+  printf '%s\t%s\n' "$t" "$(command -v "$t")"
+done
 ```
 
-`~/.local/bin` is already on `PATH`, so the treehouse and no-mistakes installers write there instead of asking to `sudo` into `/usr/local/bin`.
-
-The three `setup hooks` lines install SessionStart hooks for Claude Code, Codex, OpenCode and Copilot CLI. Pi is not one of those targets, so they do not reach the first mate. It gets the same guidance from the `lavish` skill under `~/.agents/skills` and by calling the `-axi` CLIs directly. Keep those lines only if you also run one of those harnesses.
+Every path should sit under `/etc/profiles/per-user/<user>/bin`. Bumping a version, the
+`-axi setup hooks` lines that are no longer part of setup, and removing copies left by the old
+installers are all in [the crew guide](crew.md#the-crews-tools).
 
 ## Step 4: Automic Vault manual steps (once per Mac)
 
@@ -122,9 +123,9 @@ These are the steps Automic Vault only lets a human do. They are not automated.
    av save MODEL_API_KEY   # hidden input, then approve the prompt
    ```
 
-   The key now lives only in Automic Vault and reaches every agent through `av inject`.
+   The name is `model.keySecret` in `personal.nix`, and the example uses `MODEL_API_KEY`; save the name you configured, not the example. The key now lives only in Automic Vault and reaches every agent through `av inject`.
 
-4. **Let the terminal inject it.** In the app: select `MODEL_API_KEY`, then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
+4. **Let the terminal inject it.** In the app: select the secret name from `personal.nix` (`MODEL_API_KEY` in the example), then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
 
 5. **Harden `gh`.** The isotope is declared in `modules/darwin/configuration.nix`, but it does not migrate or gate anything until you run the hardener:
 
@@ -150,15 +151,17 @@ These are the steps Automic Vault only lets a human do. They are not automated.
 mate
 ```
 
-The first launch reports anything still missing as `MISSING:` and asks before installing or upgrading it.
+`mate` starts the first mate with the model key injected for that process only. If it reports
+anything as `MISSING:`, a crew tool is not resolving from the profile: run `nix run .#rebuild`
+and check the paths in [Step 3](#step-3-check-the-crews-tools).
 
 ## Setup checklist
 
 - [ ] `personal.nix` created from the example, with `firstmate.fork` set
 - [ ] `nix run .#rebuild` completed, or `./rebuild.sh` on a Mac that had no nix (Nix installed, firstmate cloned), and a new terminal opened
-- [ ] companion CLIs installed
+- [ ] crew tools resolve under `/etc/profiles/per-user/<user>/bin`
 - [ ] Automic Vault running, `av` installed
-- [ ] `MODEL_API_KEY` saved and the launcher allowed
+- [ ] the secret named by `model.keySecret` in `personal.nix` saved (`MODEL_API_KEY` in the example), and the launcher allowed
 - [ ] `av doctor gh` healthy
 - [ ] SSH key has a passphrase
 - [ ] `mate` starts with no `MISSING:` lines
@@ -195,4 +198,4 @@ A few details worth knowing:
 - Before it builds, the script refuses to configure root, an account other than the one running it, or a home that is not that account's real home.
 - The flake is evaluated impurely, so the darwin configuration belongs to whoever runs the script.
 - Home-manager runs **last**. A failure before it leaves the system switched but the user links untouched.
-- `home-manager.backupFileExtension = "hm-bak"` (in `flake.nix`) means a plain file at a managed path, such as an old generated `~/.config/git/config`, is moved to `<path>.hm-bak` instead of aborting every link.
+- `home-manager.backupFileExtension = "hm-bak"` (in `modules/home/home-manager.nix`) means a plain file at a managed path, such as an old generated `~/.config/git/config`, is moved to `<path>.hm-bak` instead of aborting every link.

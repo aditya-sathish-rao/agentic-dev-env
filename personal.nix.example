@@ -38,8 +38,9 @@
   };
 
   # The GitHub App the crew-sandbox token broker mints installation tokens with,
-  # and the policy that bounds it. The broker mints one token per task, for one
-  # repository, so a task cannot ask for a project other than the one it works on.
+  # and the policy that bounds it. The broker mints one token per request, for one
+  # repository from the allowlist below, which is the enforced bound: GitHub refuses
+  # a token for anything outside the App installation.
   githubApp = {
     id = "0000000";
 

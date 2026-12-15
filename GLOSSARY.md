@@ -68,11 +68,11 @@ A Nix project with a standard entry file, `flake.nix`, that lists its **inputs**
 
 ### nix-darwin
 
-Declares the **system layer** of macOS: defaults, fonts, the Tailscale daemon and Homebrew. Lives in `configuration.nix` and `tailscale.nix`.
+Declares the **system layer** of macOS: defaults, fonts, the Tailscale daemon and Homebrew. Lives in `modules/darwin/configuration.nix` and `modules/darwin/tailscale.nix`.
 
 ### home-manager
 
-Declares the **user layer**: packages, zsh, starship, git config and the links that put files into `$HOME`. Lives in `home.nix`. It runs _last_ during a rebuild.
+Declares the **user layer**: packages, zsh, starship, git config and the links that put files into `$HOME`. Lives in `modules/home/home.nix`. It runs _last_ during a rebuild.
 
 ### Nix store
 
@@ -103,7 +103,7 @@ The final rebuild step, run as root, that switches the machine to the newly buil
 
 ### agentic-dev-env link
 
-The symlink `~/.agentic-dev-env` that points at the clone. Every config path in this repo resolves through it, so `home.nix` can name files without knowing where the clone lives.
+The symlink `~/.agentic-dev-env` that points at the clone. Every config path in this repo resolves through it, so `modules/home/home.nix` can name files without knowing where the clone lives.
 
 ### Homebrew, brew, cask
 
@@ -130,19 +130,19 @@ Every config file reaches `$HOME` one of three ways, and the way decides whether
 ```mermaid
 flowchart LR
     Q{"Which kind<br/>of file?"} --> A["Linked file<br/>points at the repo<br/>edit it: instant on the laptop"]
-    Q --> B["Rendered file<br/>Nix generates it<br/>edit home.nix, rebuild"]
+    Q --> B["Rendered file<br/>Nix generates it<br/>edit the module or<br/>personal.nix, rebuild"]
     Q --> C["Seeded file<br/>written once,<br/>then owned by the app"]
 ```
 
 ### linked file
 
-A symlink from `$HOME` back into this repo. Edit the file in the repo and the change is live: **no rebuild**. Examples: wezterm, neovim, herdr, pi settings, `AGENTS.md`, skills, firstmate config.
+A symlink from `$HOME` back into this repo. Edit the file in the repo and the change is live: **no rebuild**. Examples: wezterm, neovim, herdr, pi's `AGENTS.md`, skills.
 
 The headless [mini](docs/guides/mini-bringup.md) does not link these: `crew.liveLinks` is `false` there, so the same files are copied into the read-only store and an edit needs `./rebuild.sh --mini`. The files and their source of truth are the same; only whether the machine may rewrite them in place differs.
 
 ### rendered file
 
-A file whose content Nix generates, unlike a linked file that only points at the repo. Rendered files need `./rebuild.sh` after an edit. Examples: `~/.config/git/config`, edited in `home.nix`, and the model files (`~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json`, the supervision pins), generated from `personal.nix`.
+A file whose content Nix generates, unlike a linked file that only points at the repo. Rendered files need `./rebuild.sh` after an edit. Examples: `~/.config/git/config`, edited in `modules/home/home.nix`, and the model files (`~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json`, the supervision pins), generated from `personal.nix`.
 
 ### personal.nix
 
@@ -174,7 +174,7 @@ The Automic Vault command-line tool, installed by the app's **Install av CLI** b
 
 ### approval
 
-The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for `MODEL_API_KEY` stops it asking on every `mate` launch.
+The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for the secret named by `model.keySecret` (`MODEL_API_KEY` in the example) stops it asking on every `mate` launch.
 
 ### hardening
 
@@ -206,7 +206,7 @@ The shell alias that starts the crew. It injects the key into the first mate onl
 
 ### Firstmate
 
-The open-source project ([kunchenguid/firstmate](https://github.com/kunchenguid/firstmate)) cloned by hand to `~/firstmate`. It updates itself (`/updatefirstmate`), so this repo never installs or updates it.
+The open-source project ([kunchenguid/firstmate](https://github.com/kunchenguid/firstmate)) that `./rebuild.sh` clones from the `firstmate.fork` in `personal.nix` to `~/firstmate`, then pins to `home/firstmate/expected-commit`. After that first clone the tree is firstmate's own: it updates itself with `/updatefirstmate`, so a rebuild never updates it.
 
 ### first mate
 
@@ -234,7 +234,7 @@ How hard a model is asked to think before answering. The default is `high` (`def
 
 ### herdr
 
-The terminal multiplexer that hosts the first mate and crewmates in tabs and panes, and provides the event stream the fleet watcher listens to. Installed by Homebrew.
+The terminal multiplexer that hosts the first mate and crewmates in tabs and panes, and provides the event stream the fleet watcher listens to. Pinned in `nix/crew-tools` and installed by a rebuild.
 
 ### worktree
 
@@ -242,7 +242,7 @@ A git feature giving an extra working directory for the same repository. Each cr
 
 ### companion CLIs
 
-Helper tools firstmate expects: `gh-axi`, `chrome-devtools-axi`, `tasks-axi`, `quota-axi`, `lavish-axi`, `treehouse`, `no-mistakes`. They are not in nixpkgs, so each is installed once by its own installer. `mate` reports any that are missing as `MISSING:`.
+Helper tools firstmate expects: `gh-axi`, `chrome-devtools-axi`, `tasks-axi`, `quota-axi`, `lavish-axi`, `treehouse`, `no-mistakes`. They are not in nixpkgs, so this repo builds each from its published artifact and pins it in [`nix/crew-tools/pins.nix`](nix/crew-tools/pins.nix); a rebuild installs them. See [the crew guide](docs/guides/crew.md#the-crews-tools).
 
 ### AGENTS.md
 
@@ -250,7 +250,7 @@ The single copy of the global agent instructions, `home/AGENTS.md`, linked to `~
 
 ### skill
 
-A folder of instructions an agent can load for a kind of work. Everything under `home/.agents/skills` is linked into `~/.agents/skills` and `~/.claude/skills`, so adding one needs **no change to `home.nix`**.
+A folder of instructions an agent can load for a kind of work. Everything under `home/.agents/skills` is linked into `~/.agents/skills` and `~/.claude/skills`, so adding one needs **no change to `modules/home/home.nix`**.
 
 ### principle skill
 
@@ -269,7 +269,7 @@ flowchart LR
     end
 
     subgraph HOST["Host: macOS"]
-        PX["egress proxy<br/>+ model gateway<br/>192.168.5.2:3128"]
+        PX["egress proxy 3128<br/>+ model gateway 3130<br/>at 192.168.5.2"]
         BK["token broker"]
         V[("Vault<br/>GitHub App key")]
     end
@@ -281,7 +281,7 @@ flowchart LR
     PX -- "allowed" --> NET
     PX -. "everything else refused" .-> X(("blocked"))
     V --> BK
-    BK -- "installation token<br/>per task, under 1 hour,<br/>revoked at teardown" --> AG
+    BK -.- TOK["installation token, under 1 hour,<br/>revoked at teardown"]
     AG --> GHB
 ```
 
@@ -299,11 +299,11 @@ The `agent` Linux user inside the crew VM. Commands run through `crew-sandbox ru
 
 ### egress proxy
 
-`crew-sandbox proxy`, a CONNECT proxy on the host that the guest reaches at `192.168.5.2:3128`. It holds no credentials for the allowlist route and terminates no TLS; it allows the hosts in `egress-allow` on ports 443 and 80 and refuses everything else. It is the guest's only way out. The same listener also carries the [model gateway](#model-gateway), the one route that holds a credential.
+`crew-sandbox proxy`, a CONNECT proxy on the host that the guest reaches at `192.168.5.2:3128`. It holds no credentials for the allowlist route and terminates no TLS; it allows the hosts in `egress-allow` on ports 443 and 80 and refuses everything else. It is the guest's only way out. Beside it, on port 3130, the same host process carries the [model gateway](#model-gateway), the one route that holds a credential.
 
 ### model gateway
 
-The `/model` route on the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3128/model` through `guest/models.json`; the gateway checks the token in `/etc/crew-model-token`, replaces it with the real `MODEL_API_KEY` that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` overrides the guest's `models.json` and `settings.json` from [personal.nix](#personalnix), and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
+The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through the guest's `.pi/agent/models.json`, which `modules/guest/guest-pi.nix` renders from [personal.nix](#personalnix); the gateway checks the token in `/etc/crew-model-token`, replaces it with the real model key, the secret named by `model.keySecret` in `personal.nix` (`MODEL_API_KEY` in the example) that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` renders the guest's `settings.json` from the same place, and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
 
 ### token broker
 
@@ -333,18 +333,18 @@ Architecture Decision Record: a short note in `docs/adr/` explaining one decisio
 
 ## Commands at a glance
 
-| Command                              | What it does                                               |
-| ------------------------------------ | ---------------------------------------------------------- |
-| `./rebuild.sh`                       | Build and apply the whole configuration                    |
-| `mate`                               | Start the first mate and its crew                          |
-| `crew-sandbox run -- <cmd>`          | Run a command in the guest as `agent`                      |
-| `crew-sandbox up` / `down`           | Start or stop the guest; `down` also revokes broker tokens |
-| `crew-sandbox status` / `destroy`    | Inspect or delete the guest                                |
-| `crew-sandbox check broker`          | Mint, scope and revoke a real token against GitHub         |
-| `nix flake update <input>`           | Move one pinned input forward, then rebuild                |
-| `av save <NAME>`                     | Store a secret in Secret Custody                           |
-| `av inject <NAME> -- <cmd>`          | Run a command with a secret for that process only          |
-| `av harden gh` / `av doctor gh`      | Harden the GitHub CLI / check it is healthy                |
-| `av scan`                            | Audit the machine for exposed secrets                      |
-| `.githooks/check --staged` / `--all` | Format and lint changed files / everything                 |
-| `brew uninstall --cask <name>`       | Remove an app you deleted from the config                  |
+| Command                                        | What it does                                               |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| `./rebuild.sh`                                 | Build and apply the whole configuration                    |
+| `mate`                                         | Start the first mate and its crew                          |
+| `nix run .#crew-sandbox -- run -- <cmd>`       | Run a command in the guest as `agent`                      |
+| `nix run .#crew-sandbox -- up` / `down`        | Start or stop the guest; `down` also revokes broker tokens |
+| `nix run .#crew-sandbox -- status` / `destroy` | Inspect or delete the guest                                |
+| `nix run .#crew-sandbox -- check broker`       | Mint, scope and revoke a real token against GitHub         |
+| `nix flake update <input>`                     | Move one pinned input forward, then rebuild                |
+| `av save <NAME>`                               | Store a secret in Secret Custody                           |
+| `av inject <NAME> -- <cmd>`                    | Run a command with a secret for that process only          |
+| `av harden gh` / `av doctor gh`                | Harden the GitHub CLI / check it is healthy                |
+| `av scan`                                      | Audit the machine for exposed secrets                      |
+| `.githooks/check --staged` / `--all`           | Format and lint changed files / everything                 |
+| `brew uninstall --cask <name>`                 | Remove an app you deleted from the config                  |

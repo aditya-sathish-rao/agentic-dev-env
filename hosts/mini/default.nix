@@ -16,6 +16,7 @@
 {
   identity,
   headless,
+  hermes,
   ...
 }:
 {
@@ -27,6 +28,8 @@
     ../../modules/home/home-manager.nix
     headless.darwinModules.default
   ];
+
+  environment.systemPackages = [ hermes.packages.aarch64-darwin.minimal ];
 
   # The host crew runs as the operator; the Lima guest supplies the isolation
   # boundary. There is no separate macOS worker account on this machine.

@@ -347,14 +347,19 @@ gh api -X POST "repos/$OWNER/$REPO/rulesets" --input verify/gates/broker-ruleset
 
 ### C1: One health command for the mini
 
-- **Files:** new `scripts/verify-mini.sh`
+- **Files:** new `scripts/verify-mini.sh`, `tests/verify-mini.test.sh`, the `verify-mini` app in
+  `flake.nix`
 - **Size:** M
 - **Depends on:** none (Wave 1)
 - **Done when:** the script prints one PASS or FAIL line per check and exits non-zero if any
   fails. It names which of Tailscale, SSH, auto-login, proxy, broker or VM is down.
+- **Built 2026-12-15:** `nix run .#verify-mini` runs the script; the app supplies `limactl` and
+  `jq`. The lines, and the reasons the checks are shaped this way, are in
+  [the bring-up guide](guides/mini-bringup.md#the-health-check). The pseudo code below is kept
+  only to show what the real script replaced.
 
 ```bash
-# pseudo
+# pseudo, superseded by scripts/verify-mini.sh
 check "tailscale running"   '[[ $(tailscale status --json | jq -r .BackendState) == Running ]]'
 check "ssh key-only"        'sudo sshd -T | grep -qi "^passwordauthentication no"'
 check "auto-login user set" 'defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser'
@@ -364,6 +369,12 @@ check "broker listening"    'lsof -nP -iTCP:3129 -sTCP:LISTEN'
 check "vm running"          'limactl list --json | jq -e "select(.name==\"crew-sandbox\").status==\"Running\""'
 check "services not erroring" '! grep -qi "approval required" ~/Library/Logs/crew-sandbox/*.log'
 ```
+
+What the real script changed from that pseudo code: the daemon and the node's login are two
+lines; `sudo sshd -T` is replaced by reading the declared sshd configuration, because it needs a
+password on this machine; the log check looks only after each service's last successful start,
+so an old approval failure that a later approved start fixed is not reported forever; and
+`limactl list --json` is read as one object per line, which is what lima emits.
 
 ### C2: Reboot and unattended-vault test
 
@@ -375,7 +386,7 @@ check "services not erroring" '! grep -qi "approval required" ~/Library/Logs/cre
 
 ```text
 1. sudo reboot                         # screen unplugged
-2. from the laptop over Tailscale: ssh mini ./scripts/verify-mini.sh
+2. from the laptop over Tailscale: ssh mini, then from its checkout: nix run .#verify-mini
 3. PASS -> record the date in docs/STATUS.md; FAIL -> open an issue per failing line
 ```
 
@@ -649,7 +660,7 @@ after=$(nix eval --impure --raw .#darwinConfigurations.mini.system.drvPath)
 rebuild host="primary":   ./rebuild.sh --{{host}}
 check:                    nix develop --impure --command ./.githooks/check --all
 update-pins tool:         ./nix/crew-tools/update.sh {{tool}}
-verify-mini:              ssh mini ./scripts/verify-mini.sh
+verify-mini:              nix run .#verify-mini
 ```
 
 ### M5: Test `rebuild.sh`

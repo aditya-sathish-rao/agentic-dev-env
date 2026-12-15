@@ -37,10 +37,41 @@ push the commit and have it reviewed before the mini will build it.
 
 ## The health check
 
-`nix run .#verify-mini` is the mini's health check: one PASS or FAIL line per service, naming the
-one that is down. The script behind the app is task C1 in
-[docs/agentic-dev-env-task-list.md](../agentic-dev-env-task-list.md) and does not exist yet, so
-the app exits non-zero until that lands.
+`nix run .#verify-mini` runs `scripts/verify-mini.sh` (task C1 in
+[docs/agentic-dev-env-task-list.md](../agentic-dev-env-task-list.md)), the one command that says
+what is wrong with this machine. It reads the machine it runs on and changes nothing: no service
+is restarted and nothing is written. The app supplies `limactl` and `jq`, which a fresh machine
+does not have on `PATH`.
+
+It prints one line per check and exits non-zero if any check fails:
+
+```text
+PASS <check>
+FAIL <check>: <reason>
+SKIP <check>: <reason>
+```
+
+The checks, in the order they print:
+
+- **tailscale daemon** and **tailscale node**, as two lines. On 2026-12-15 the daemon had been up
+  for 14 days while the node was logged out of the tailnet, and one line would have hidden that.
+- **ssh key-only**, read from the declaration the headless module writes
+  (`/etc/ssh/sshd_config.d/000-headless.conf`). `sshd -T` needs root and a password here, so the
+  check reads the configuration instead. If that file cannot be read without privileges the line
+  is `SKIP` with the reason.
+- **auto-login user**, because the proxy and broker are launchd user agents and start with a GUI
+  login. A user that is not a local account fails the check too.
+- **proxy listening on 3128**, **model gateway listening on 3130** and **broker listening on
+  3129**. A missing listener names the launchd agent and whether it is unloaded or exiting.
+- **sandbox VM**: the Lima guest must be running. A guest that is stopped or was never created
+  fails, because vm-target work cannot run in it.
+- **crew service logs**: any vault approval failure a service logged after its last successful
+  start. A failure followed by a later approved start is history, not a fault.
+
+The model gateway is expected to fail while nobody is attending the machine: the proxy disables
+it when the vault will not hand over the model key, and the FAIL line carries the proxy's own
+reason instead of treating the absence as a script bug. That is the vault-key gap, held open by
+task A6 in the task list; this command reports it and never attempts an approval itself.
 
 ## Where the rest of the bring-up lives
 
@@ -48,9 +79,9 @@ The bring-up is being built as real runs, not as prose, so the remaining steps a
 in [docs/agentic-dev-env-task-list.md](../agentic-dev-env-task-list.md) rather than a procedure
 this guide can claim is proven:
 
-- **C1**, then **C2**: reboot with no display and nobody logging in, then confirm the health
-  check passes over Tailscale, including that the gateway has its key and the broker has its App
-  key.
+- **C2**: reboot with no display and nobody logging in, then confirm the health check passes over
+  Tailscale, including that the gateway has its key and the broker has its App key. This needs
+  the vault secrets saved (A6).
 - **C3**: join with a tagged, least-privilege Tailscale identity and confirm key-only SSH
   survives a reboot.
 - **C4**: power-cut recovery, and one use of the break-glass path that does not depend on the

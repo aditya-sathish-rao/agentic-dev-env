@@ -100,17 +100,23 @@
       # is resolved when the app runs, not when it is built: the app is executed
       # from the store copy of this flake, while every one of these has to act on
       # the working tree the person is standing in.
+      #
+      # An app is the command text, or an attrset adding `runtimeInputs`: extra
+      # tools the script that owns the behaviour shells out to and a fresh machine
+      # has no other way to get.
       apps = forAllSystems (
         systemPkgs: _:
         nixpkgs.lib.mapAttrs
           (
-            name: command:
+            name: spec:
             let
+              command = if builtins.isAttrs spec then spec.command else spec;
+              runtimeInputs = [
+                systemPkgs.git
+              ]
+              ++ (if builtins.isAttrs spec then spec.runtimeInputs or [ ] else [ ]);
               runner = systemPkgs.writeShellApplication {
-                inherit name;
-                # git resolves the checkout; it is the only thing the wrapper
-                # itself calls.
-                runtimeInputs = [ systemPkgs.git ];
+                inherit name runtimeInputs;
                 text = ''
                   repo=$(git rev-parse --show-toplevel 2>/dev/null) || {
                     echo "${name}: run this from inside the agentic-dev-env checkout" >&2
@@ -143,9 +149,16 @@
             # The only writer of nix/crew-tools/pins.nix: update-pins <tool> [version].
             update-pins = ''exec ./nix/crew-tools/update.sh "$@"'';
 
-            # The mini's health check. scripts/verify-mini.sh is task C1 and does not
-            # exist yet; this app is wired to the path that script will occupy.
-            verify-mini = ''exec ./scripts/verify-mini.sh "$@"'';
+            # The mini's health check. The script reads the guest's state through
+            # limactl and parses lima's and tailscale's JSON, and neither lima nor
+            # jq is on a fresh machine's PATH, so the app supplies both.
+            verify-mini = {
+              command = ''exec ./scripts/verify-mini.sh "$@"'';
+              runtimeInputs = [
+                systemPkgs.lima
+                systemPkgs.jq
+              ];
+            };
           }
       );
 

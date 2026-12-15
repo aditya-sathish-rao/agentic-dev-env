@@ -233,6 +233,12 @@ if [[ "$mode" == all ]]; then
   # and a stubbed nix: no build, no root, no network.
   "$root/tests/rebuild.test.sh"
 
+  # The mini's health command is what tells an operator which service is down,
+  # so prove here that its PASS, FAIL and SKIP lines and its exit code are the
+  # contract it documents. Every machine tool it calls is a stub on PATH, so the
+  # test needs no VM, no services and no Tailscale.
+  "$root/tests/verify-mini.test.sh"
+
   if command -v nix >/dev/null 2>&1; then
     # shellcheck source=/dev/null
     source "$root/identity-guard.sh"

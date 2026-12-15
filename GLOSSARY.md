@@ -4,7 +4,7 @@ The words [agentic-dev-env](README.md) uses in its own, narrow sense. If a term 
 
 ## How to use this page
 
-- **First time through?** Read [The concept map](#the-concept-map), then the sections in order. They follow the README: the machine, config delivery, secrets, the agent crew and its sandbox, and the checks.
+- **First time through?** Read [The concept map](#the-concept-map), then the sections in order. They follow the guides: the machine, config delivery, secrets, the agent crew and its sandbox, and the checks.
 - **Looking for one term?** Use the [A to Z index](#a-to-z-index).
 - **Hit a command you do not recognise?** See [Commands at a glance](#commands-at-a-glance).
 
@@ -180,7 +180,7 @@ The prompt Automic Vault shows when something asks for a secret. Granting **Allo
 
 ### scan finding
 
-A result reported by `av scan`, with a severity such as HIGH or medium. A finding is fixed, accepted with a reason, or left as a manual step. The current list is in the README's [security scan section](README.md#security-scan-findings).
+A result reported by `av scan`, with a severity such as HIGH or medium. A finding is fixed, accepted with a reason, or left as a manual step. The current list is the [scan findings](docs/guides/secrets.md#security-scan-findings) in the secrets guide.
 
 ---
 

@@ -65,7 +65,8 @@ documented recovery is `rm -rf ~/firstmate`.
   the profile. A failed switch is cheap to reverse; a premature delete is not.
 - `treehouse update`, `no-mistakes update` and the `update` subcommands of the axi CLIs try to
   replace their own binary in a read-only store and fail. The bump path is
-  `nix/crew-tools/update.sh`, and that is what the README says.
+  `nix run .#update-pins`, which runs `nix/crew-tools/update.sh`, and that is what the
+  guides document.
 - The daemon keeps its own state in `~/.no-mistakes`, independent of the binary's path, so the
   store binary is a drop-in once the installer's managed service is uninstalled.
 - `update.sh` runs by hand, outside any agent sandbox. A sandbox that can mount this repo could

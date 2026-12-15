@@ -28,6 +28,14 @@ let
   # missing or still the example.
   repos = personal.githubApp.repos or [ ];
   installationId = personal.githubApp.installationId or "";
+  # The proxy's host allowlist is this repository's declared file, not the example
+  # compiled into the pinned binary: the example admits hosts no tracked build
+  # fetches and carries no reason for any of them. It is copied into the store at
+  # evaluation, so the agent reads a store path and never a working-tree file.
+  egressAllow = builtins.path {
+    path = ./egress-allow;
+    name = "crew-sandbox-egress-allow";
+  };
 in
 {
   # The services are needed by the `vm` target: the guest reaches the gateway
@@ -43,6 +51,9 @@ in
     proxy = {
       upstream = personal.model.upstream;
       keySecret = personal.model.keySecret;
+      # One host and one reason per line; see the file for the format and for
+      # which entries are provisional until task C5's guest run confirms them.
+      allowFile = egressAllow;
     };
     broker = {
       appID = personal.githubApp.id;

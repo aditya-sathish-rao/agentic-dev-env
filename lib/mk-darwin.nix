@@ -40,6 +40,7 @@ nix-darwin.lib.darwinSystem {
       headless
       hostName
       ;
+    inherit (inputs) hermes;
     personal = personalFor hostName;
   };
   modules = [

@@ -36,6 +36,8 @@
       inputs.nix-darwin.follows = "nix-darwin";
     };
 
+    hermes.url = "github:NousResearch/hermes-agent";
+
     # Homebrew tap with the Automic Vault cask, which is not in homebrew-cask.
     automic-vault-tap = {
       url = "github:automic-vault/homebrew-isotopes";

@@ -1,3 +1,3 @@
-- [ ] both hosts evaluate (CI green)
+- [ ] `checks (aarch64-linux)` is green: both hosts evaluate and their invariants hold
 - [ ] I read the flake.lock diff (inputs younger than 14 days flagged)
 - [ ] security review updated if trust boundaries changed

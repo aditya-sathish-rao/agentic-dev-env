@@ -18,9 +18,13 @@ fail() {
 }
 
 # The home the system records for the running account, read independently of the
-# guard. A failed read falls through to id -P and a missing oracle fails loudly,
-# so no assertion below can pass vacuously.
+# guard. A failed read falls through to getent, then id -P, and a missing oracle fails
+# loudly, so no assertion below can pass vacuously. This test runs in CI on a Linux
+# runner, where dscl does not exist and getent answers.
 run_home=$(dscl . -read "/Users/$run_user" NFSHomeDirectory 2>/dev/null | awk '/^NFSHomeDirectory: /{print $2; exit}') || true
+if [[ -z "$run_home" ]]; then
+  run_home=$(getent passwd "$run_user" 2>/dev/null | cut -d: -f6) || true
+fi
 if [[ -z "$run_home" ]]; then
   run_home=$(id -P "$run_user" 2>/dev/null | cut -d: -f9) || true
 fi

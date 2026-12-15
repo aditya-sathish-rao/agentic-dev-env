@@ -26,6 +26,7 @@ before re-opening a settled question.
 | [0016](0016-homebrew-prefix-stays-writable-bounded-at-the-account.md) | The Homebrew prefix stays writable, bounded at the account                     | Accepted                                                                                |
 | [0017](0017-personal-values-per-host-overlay.md)                      | Personal values stay a gitignored file, with a per-host overlay                | Accepted                                                                                |
 | [0018](0018-remote-access-is-declared-and-checked.md)                 | The mini's remote-access doors are declared and checked, not just switched on  | Accepted                                                                                |
+| [0019](0019-the-checks-gate-runs-on-linux.md)                         | The checks gate runs on Linux, and a Mac is no longer in its path              | Accepted                                                                                |
 
 The table lists exactly the records in this directory. A new ADR adds its own row in the
 same change, and an ADR that is superseded updates both its own status line and its row.

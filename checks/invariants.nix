@@ -112,6 +112,31 @@ let
     primary.config.home-manager.users.${primary.config.system.primaryUser}.programs.zsh.shellAliases.mate
       or "";
 
+  # --- model-policy -----------------------------------------------------------
+  #
+  # The runtime policy file the wrapper, checker and extension judge against.
+  # These rows read the rendered JSON back against the personal blocks it is
+  # generated from, so a module reaching for the wrong block fails here with
+  # the file that drifted instead of warning (or not warning) at runtime. The
+  # supervision model id is compared stripped of a redundant provider prefix,
+  # mirroring modules/home/home.nix.
+  hostHomeFiles = primary.config.home-manager.users.${primary.config.system.primaryUser}.home.file;
+  guestHomeFiles = guestHome.config.home.file;
+  hostPolicy = parseJsonFile (hostFileText ".config/agentic-dev-env/model-policy.json");
+  guestPolicy = parseJsonFile (guestFileText ".config/agentic-dev-env/model-policy.json");
+  supervisionPrefix = "${primaryPersonal.firstmateModel.supervision.provider}/";
+  supervisionModelName =
+    if lib.hasPrefix supervisionPrefix primaryPersonal.firstmateModel.supervision.name then
+      builtins.substring (builtins.stringLength supervisionPrefix)
+        (builtins.stringLength primaryPersonal.firstmateModel.supervision.name)
+        primaryPersonal.firstmateModel.supervision.name
+    else
+      primaryPersonal.firstmateModel.supervision.name;
+  pairOf = p: m: {
+    provider = p;
+    model = m;
+  };
+
   # The guest is built from one host's merged values, so the services it must
   # agree with are that host's. Comparing it against a different host would read a
   # legitimate per-host overlay difference as drift.
@@ -623,6 +648,66 @@ in
       guestFileText "firstmate/config/supervision-branch-effort"
     )
   ))
+  (row "model-policy" "host-policy-firstmate" (
+    expectEq "the host policy's firstmate pair"
+      (pairOf primaryPersonal.firstmateModel.provider primaryPersonal.firstmateModel.name)
+      (hostPolicy.firstmate or { })
+  ))
+  (row "model-policy" "host-policy-supervision" (
+    expectEq "the host policy's supervision pair"
+      (pairOf primaryPersonal.firstmateModel.supervision.provider supervisionModelName)
+      (hostPolicy.supervision or { })
+  ))
+  (row "model-policy" "host-policy-crew" (
+    expectEq "the host policy's crew pair"
+      (pairOf primaryPersonal.crewModel.provider primaryPersonal.crewModel.name)
+      (hostPolicy.crew or { })
+  ))
+  (row "model-policy" "host-policy-settings" (
+    expectEq "the host policy's settings pair"
+      (pairOf primaryPersonal.firstmateModel.provider primaryPersonal.firstmateModel.name)
+      (hostPolicy.settings or { })
+  ))
+  (row "model-policy" "host-policy-dispatch" (
+    expectEq "the host policy's dispatch pair"
+      (pairOf primaryPersonal.crewModel.provider primaryPersonal.crewModel.name)
+      (hostPolicy.dispatch or { })
+  ))
+  (row "model-policy" "host-policy-supervision-file" (
+    expectEq "the host policy's supervisionFile pair"
+      (pairOf primaryPersonal.firstmateModel.supervision.provider supervisionModelName)
+      (hostPolicy.supervisionFile or { })
+  ))
+  (row "model-policy" "guest-policy-all-crew" {
+    ok =
+      builtins.all
+        (
+          role:
+          (guestPolicy.${role} or { })
+          == (pairOf guestPersonal.crewModel.provider guestPersonal.crewModel.name)
+        )
+        [
+          "firstmate"
+          "supervision"
+          "crew"
+          "settings"
+          "dispatch"
+          "supervisionFile"
+        ];
+    msg = "the guest model policy is ${builtins.toJSON guestPolicy}, expected every role to be the crew pair ${builtins.toJSON (pairOf guestPersonal.crewModel.provider guestPersonal.crewModel.name)}.";
+  })
+  (row "model-policy" "host-extension-linked" {
+    ok = hostHomeFiles ? ".pi/agent/extensions/model-policy.ts";
+    msg = "the host home does not link the model-policy pi extension, so no in-session warning can fire.";
+  })
+  (row "model-policy" "host-checker-linked" {
+    ok = hostHomeFiles ? ".local/bin/model-policy-check";
+    msg = "the host home does not link model-policy-check, so the wrapper cannot judge a launch against the model policy.";
+  })
+  (row "model-policy" "guest-extension-linked" {
+    ok = guestHomeFiles ? ".pi/agent/extensions/model-policy.ts";
+    msg = "the guest home does not link the model-policy pi extension, so a guest session cannot warn in-session.";
+  })
   (row "crew-sandbox-model-wiring" "broker-app-id" {
     ok = hasFlag brokerArgs "app-id" guestPersonal.githubApp.id;
     msg = "the broker arguments do not carry --app-id ${guestPersonal.githubApp.id}: ${builtins.toJSON brokerArgs}";

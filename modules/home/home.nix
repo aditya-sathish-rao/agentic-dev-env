@@ -64,6 +64,44 @@ let
     "firstmate/config/supervision-branch-effort" = personal.firstmateModel.supervision.thinkingLevel;
   };
 
+  # The split model policy, as data for the runtime checks (the pi wrapper,
+  # model-policy-check and the model-policy extension). Same personal blocks
+  # as modelFiles above, plus the value each generated file must carry on
+  # this machine, so a drifted settings.json, crew-dispatch.json or
+  # supervision pin can be named against the values it drifted from. The
+  # supervision model id is stripped of a redundant provider prefix: the
+  # example writes it as provider/model, the live config as a bare id.
+  supervisionModelName =
+    let
+      supervision = personal.firstmateModel.supervision;
+      prefix = "${supervision.provider}/";
+    in
+    if lib.hasPrefix prefix supervision.name then
+      builtins.substring (builtins.stringLength prefix) (builtins.stringLength supervision.name)
+        supervision.name
+    else
+      supervision.name;
+  firstmatePair = {
+    provider = personal.firstmateModel.provider;
+    model = personal.firstmateModel.name;
+  };
+  supervisionPair = {
+    provider = personal.firstmateModel.supervision.provider;
+    model = supervisionModelName;
+  };
+  crewPair = {
+    provider = personal.crewModel.provider;
+    model = personal.crewModel.name;
+  };
+  modelPolicy = {
+    firstmate = firstmatePair;
+    supervision = supervisionPair;
+    crew = crewPair;
+    settings = firstmatePair;
+    dispatch = crewPair;
+    supervisionFile = supervisionPair;
+  };
+
   # Every directory under home/.agents/skills is one skill or a bundle of skills,
   # so the skill links are generated and a new skill needs no edit here. Both
   # roots are linked because pi and Copilot scan ~/.agents/skills while Claude
@@ -142,6 +180,11 @@ let
     # injects, gets its role's key from the vault for its own lifetime; the
     # wrapper owns why. ~/.local/bin is first on PATH.
     ".local/bin/pi" = "home/.local/bin/pi";
+    # The model-policy checker the wrapper shells out to, and the pi
+    # extension that warns inside a session when its model leaves the
+    # policy in ~/.config/agentic-dev-env/model-policy.json.
+    ".local/bin/model-policy-check" = "home/.local/bin/model-policy-check";
+    ".pi/agent/extensions/model-policy.ts" = "home/.pi/agent/extensions/model-policy.ts";
   }
   // skillLinks;
 
@@ -241,6 +284,10 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
         # mate's model (settings.json) and gets the first mate key.
         ".config/agentic-dev-env/firstmate-model-key-secret".text = personal.firstmateModel.keySecret;
         ".config/agentic-dev-env/crew-model-key-secret".text = personal.crewModel.keySecret;
+        # The split model policy (see modelPolicy above): who may run which
+        # provider/model. Rendered, not linked, because it is personal
+        # values as data, like the secret names beside it.
+        ".config/agentic-dev-env/model-policy.json".text = builtins.toJSON modelPolicy;
       };
 
     # A generation that linked the whole ~/.config/herdr directory made the repo's

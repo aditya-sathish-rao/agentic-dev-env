@@ -54,7 +54,10 @@ expect_checker() {
   local want_status=$1 want_text=$2 desc=$3
   shift 3
   local out status
-  if out=$(HOME="$home" ADE_MODEL_POLICY_NOTIFY=1 "$checker" "$@" 2>&1); then status=0; else status=$?; fi
+  # XDG dirs are pinned to the scratch home, not just HOME: a runner that
+  # exports XDG_CONFIG_HOME (CI does) would otherwise send the checker to
+  # the real config dir, where no policy file exists and nothing is judged.
+  if out=$(HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" ADE_MODEL_POLICY_NOTIFY=1 "$checker" "$@" 2>&1); then status=0; else status=$?; fi
   [[ $status -eq $want_status ]] ||
     fail "$desc: expected exit $want_status, got $status: $out"
   if [[ -z $want_text ]]; then
@@ -154,7 +157,7 @@ wreset() {
   printf 'CREW_API_KEY\n' >"$whome/.config/agentic-dev-env/crew-model-key-secret"
 }
 wlaunch() {
-  HOME="$whome" PATH="$stub_bin:$PATH" ADE_MODEL_POLICY_NOTIFY=1 "$wrapper" "$@"
+  HOME="$whome" XDG_CONFIG_HOME="$whome/.config" XDG_STATE_HOME="$whome/.local/state" PATH="$stub_bin:$PATH" ADE_MODEL_POLICY_NOTIFY=1 "$wrapper" "$@"
 }
 expect_launch() { # description, expected warning substring ('' for none); args follow
   local desc=$1 want=$2

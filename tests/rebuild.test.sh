@@ -349,11 +349,11 @@ acceptance "a personal.nix with no placeholders"
 [[ "$(cat "$STUB_NIX_LOG")" == *'host = "mini"'* ]] ||
   fail "the guard did not pass the host to the loader: $(cat "$STUB_NIX_LOG")"
 
-printf 'personal.provider\npersonal.model\n' >"$STUB_NIX_PLACEHOLDERS"
+printf 'personal.firstmateModel.provider\npersonal.crewModel.name\n' >"$STUB_NIX_PLACEHOLDERS"
 : >"$STUB_NIX_LOG"
 AGENTIC_DEV_ENV_PERSONAL="$personal_file" run_personal "$scratch" primary
 refusal "a personal.nix with placeholders" \
-  "still holds generic defaults" "personal.provider" "personal.model" \
+  "still holds generic defaults" "personal.firstmateModel.provider" "personal.crewModel.name" \
   "$personal_file" "personal.primary.nix overlay" "$scratch/personal.nix.example"
 [[ -f "$scratch/personal.nix.example" ]] ||
   fail "the refusal names a shape file that does not exist"

@@ -28,8 +28,8 @@
 # example's `.nixos.org` and `.registry.npmjs.org` are spelled out as the exact
 # hosts below.
 
-# The model upstream `model.upstream` names today.
-api.deepseek.com          # provisional: named by personal.nix, but `pi` reaches it through the host gateway, so a direct guest call is unproven.
+# The model upstream `crewModel.upstream` names today.
+openrouter.ai             # provisional: named by personal.nix, but `pi` reaches it through the host gateway, so a direct guest call is unproven.
 
 # GitHub: clone, push, and the API `gh` calls.
 github.com                # evidence: `git` clones and pushes the work; git and gh are in the guest's toolchain (lib/guest-home.nix).

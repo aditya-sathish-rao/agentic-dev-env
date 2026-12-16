@@ -26,9 +26,9 @@ Everything personal about this machine lives in one gitignored file at the repo 
 cp personal.nix.example personal.nix   # then edit it
 ```
 
-It holds the model and provider every agent starts on, the thinking levels, the supervision pin, the _name_ of the vault secret holding the model key, the upstream the host proxy forwards to, the GitHub App id, the installation id and repository allowlist the token broker mints against, and the firstmate fork. A secret's name goes there; its value goes in Automic Vault. `nix/personal.nix` is the tracked loader: it merges your file over generic defaults, so a clone without `personal.nix` still evaluates. Because the file is untracked, `nix run .#rebuild` and `nix run .#check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`; a flake in a git repo cannot see untracked files any other way.
+It holds two model blocks - `firstmateModel` (the first mate's own model, its thinking level, its key secret name and the supervision pin) and `crewModel` (the model crewmates run, its thinking level, its key secret name and the upstream the host proxy forwards crew traffic to) - plus the GitHub App id, the installation id and repository allowlist the token broker mints against, and the firstmate fork. A secret's name goes there; its value goes in Automic Vault. `nix/personal.nix` is the tracked loader: it merges your file over generic defaults, so a clone without `personal.nix` still evaluates. Because the file is untracked, `nix run .#rebuild` and `nix run .#check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`; a flake in a git repo cannot see untracked files any other way.
 
-The model files are generated from it at activation, so the model really is declared once: `~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins are rendered, not linked. Changing the model is an edit to `personal.nix` plus `nix run .#rebuild`.
+The model files are generated from it at activation, so each model really is declared once: `~/.pi/agent/settings.json`, `~/firstmate/config/crew-dispatch.json` and the two supervision pins are rendered, not linked. Changing the model is an edit to `personal.nix` plus `nix run .#rebuild`.
 
 ## The order of operations
 
@@ -120,12 +120,13 @@ These are the steps Automic Vault only lets a human do. They are not automated.
 3. **Store the model key.**
 
    ```bash
-   av save MODEL_API_KEY   # hidden input, then approve the prompt
+   av save MODEL_API_KEY        # the first mate's key
+   av save CREW_MODEL_API_KEY   # the crew's key
    ```
 
-   The name is `model.keySecret` in `personal.nix`, and the example uses `MODEL_API_KEY`; save the name you configured, not the example. The key now lives only in Automic Vault and reaches every agent through `av inject`.
+   The names are `firstmateModel.keySecret` and `crewModel.keySecret` in `personal.nix`, and the example uses `MODEL_API_KEY` and `CREW_MODEL_API_KEY`; save the names you configured, not the example. The keys now live only in Automic Vault and reach each agent through `av inject`.
 
-4. **Let the terminal inject it.** In the app: select the secret name from `personal.nix` (`MODEL_API_KEY` in the example), then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
+4. **Let the terminal inject it.** In the app: select each secret name from `personal.nix` (`MODEL_API_KEY` and `CREW_MODEL_API_KEY` in the example), then **Allow Launcher**, then WezTerm. Without this, `av inject` asks for Approval on every launch.
 
 5. **Harden `gh`.** The isotope is declared in `modules/darwin/configuration.nix`, but it does not migrate or gate anything until you run the hardener:
 
@@ -161,7 +162,7 @@ and check the paths in [Step 3](#step-3-check-the-crews-tools).
 - [ ] `nix run .#rebuild` completed, or `./rebuild.sh` on a Mac that had no nix (Nix installed, firstmate cloned), and a new terminal opened
 - [ ] crew tools resolve under `/etc/profiles/per-user/<user>/bin`
 - [ ] Automic Vault running, `av` installed
-- [ ] the secret named by `model.keySecret` in `personal.nix` saved (`MODEL_API_KEY` in the example), and the launcher allowed
+- [ ] the secrets named by `firstmateModel.keySecret` and `crewModel.keySecret` in `personal.nix` saved (`MODEL_API_KEY` and `CREW_MODEL_API_KEY` in the example), and the launcher allowed
 - [ ] `av doctor gh` healthy
 - [ ] SSH key has a passphrase
 - [ ] `mate` starts with no `MISSING:` lines

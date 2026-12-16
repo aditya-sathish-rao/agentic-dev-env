@@ -45,12 +45,14 @@ in
     enable = true;
     package = crew-sandbox.packages.aarch64-darwin.default;
     # The upstream the host proxy forwards model traffic to, and the vault secret
-    # holding that upstream's API key. Both come from personal.nix, so no provider
-    # is named in a tracked file. Save the key first (`av save <keySecret>`): the
-    # proxy agent reads it from the vault at start-up.
+    # holding that upstream's API key. Both follow the crew model
+    # (personal.crewModel): the gateway exists for guest crewmates, while the
+    # first mate talks to its own provider directly and never crosses it. Save
+    # the key first (`av save <keySecret>`): the proxy agent reads it from the
+    # vault at start-up.
     proxy = {
-      upstream = personal.model.upstream;
-      keySecret = personal.model.keySecret;
+      upstream = personal.crewModel.upstream;
+      keySecret = personal.crewModel.keySecret;
       # One host and one reason per line; see the file for the format and for
       # which entries are provisional until task C5's guest run confirms them.
       allowFile = egressAllow;

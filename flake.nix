@@ -62,6 +62,10 @@
       # the host that runs the `vm` target, which checks/invariants.nix asserts.
       guestHost = "mini";
       guestPersonal = personalFor guestHost;
+      # The primary host's values, handed to the checks so the host-side model
+      # rows can read the rendered host files back against the personal values
+      # they were generated from (checks/invariants.nix).
+      primaryPersonal = personalFor "primary";
       # Output names stay pure: home-manager re-evaluates this flake inside the guest.
       systems = [
         "aarch64-darwin"
@@ -204,6 +208,7 @@
             guestHost
             guestPersonal
             primary
+            primaryPersonal
             mini
             template
             ;

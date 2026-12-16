@@ -27,34 +27,41 @@ let
   crewTools = import ../../crew-tools.nix { inherit pkgs; };
 
   # The model files are generated from personal.nix rather than linked, so the
-  # provider, model and effort are declared in exactly one place. pi writes
+  # providers, models and efforts are declared in exactly one place. There are
+  # two model blocks because the first mate and the crew need not run the same
+  # model: settings.json (the first mate's own defaults) follows
+  # firstmateModel, while crew-dispatch.json names the crew model explicitly -
+  # crewmates must not inherit settings.json's model. pi writes
   # lastChangelogVersion into settings.json, so a generated file is replaced on
   # every activation; that is the price of one source of truth.
   modelFiles = {
     ".pi/agent/settings.json" = {
       "$schema" = "https://pi.dev/schemas/settings.schema.json";
-      defaultProvider = personal.model.provider;
-      defaultModel = personal.model.name;
-      defaultThinkingLevel = personal.model.thinkingLevel;
+      defaultProvider = personal.firstmateModel.provider;
+      defaultModel = personal.firstmateModel.name;
+      defaultThinkingLevel = personal.firstmateModel.thinkingLevel;
     };
     "firstmate/config/crew-dispatch.json" = {
       shared_quota = true;
       default = [
         {
           harness = "pi";
-          provider = personal.model.provider;
+          provider = personal.crewModel.provider;
+          model = personal.crewModel.name;
         }
       ];
     };
   };
 
   # The supervision branch triages fleet wakes, so it runs the cheaper model at the
-  # lower effort while the captain's conversation keeps its own. /supervision-model
-  # rewrites these files in place; run ./rebuild.sh to put the pins back.
+  # lower effort while the captain's conversation keeps its own. It follows the
+  # first mate's model (firstmateModel.supervision), not the crew's.
+  # /supervision-model rewrites these files in place; run ./rebuild.sh to put
+  # the pins back.
   supervisionFiles = {
     "firstmate/config/supervision-branch-model" =
-      "${personal.model.supervision.provider}/${personal.model.supervision.name}";
-    "firstmate/config/supervision-branch-effort" = personal.model.supervision.thinkingLevel;
+      "${personal.firstmateModel.supervision.provider}/${personal.firstmateModel.supervision.name}";
+    "firstmate/config/supervision-branch-effort" = personal.firstmateModel.supervision.thinkingLevel;
   };
 
   # Every directory under home/.agents/skills is one skill or a bundle of skills,
@@ -130,10 +137,10 @@ let
   // lib.optionalAttrs runsHost {
     # firstmate stays a manual clone at ~/firstmate (it updates itself); only its
     # local, gitignored dispatch config and supervision pins come from here, and
-    # all three are generated from personal.nix so the model is declared once.
+    # all three are generated from personal.nix so the models are declared once.
     # Shadows the harness so a crewmate pane, which starts without the key `mate`
-    # injects, gets the model key from the vault for its own lifetime; the wrapper
-    # owns why. ~/.local/bin is first on PATH.
+    # injects, gets its role's key from the vault for its own lifetime; the
+    # wrapper owns why. ~/.local/bin is first on PATH.
     ".local/bin/pi" = "home/.local/bin/pi";
   }
   // skillLinks;
@@ -227,9 +234,13 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
       // builtins.mapAttrs (_: value: { text = builtins.toJSON value; }) modelFiles
       // builtins.mapAttrs (_: text: { inherit text; }) supervisionFiles
       // {
-        # The pi wrapper reads the secret's name from here, so the name lives in
-        # personal.nix and not in a tracked script.
-        ".config/agentic-dev-env/model-key-secret".text = personal.model.keySecret;
+        # The pi wrapper reads each role's secret name from here, so the names
+        # live in personal.nix and not in a tracked script. The wrapper picks
+        # between them by launch shape: a dispatched crewmate launch carries
+        # --model and gets the crew key; any other launch defaults to the first
+        # mate's model (settings.json) and gets the first mate key.
+        ".config/agentic-dev-env/firstmate-model-key-secret".text = personal.firstmateModel.keySecret;
+        ".config/agentic-dev-env/crew-model-key-secret".text = personal.crewModel.keySecret;
       };
 
     # A generation that linked the whole ~/.config/herdr directory made the repo's
@@ -313,11 +324,11 @@ assert lib.assertMsg (duplicateSkillNames == [ ])
       // lib.optionalAttrs runsHost {
         # The first mate: pi in ~/firstmate, spawning crewmates into herdr. The model
         # is not named here on purpose: pi reads it from ~/.pi/agent/settings.json,
-        # which is generated from personal.nix, so swapping the model is one edit
-        # there and a rebuild. The key rides along for the mate itself only;
-        # crewmate panes come from a herdr server that never saw it, so the pi
-        # wrapper in ~/.local/bin injects it per crewmate.
-        mate = "(cd ~/firstmate && av inject +${personal.model.keySecret} -- env FM_BACKEND=herdr pi)";
+        # which is generated from personal.firstmateModel, so swapping it is one
+        # edit there and a rebuild. The first mate's key rides along for the mate
+        # itself only; crewmate panes come from a herdr server that never saw it,
+        # so the pi wrapper in ~/.local/bin injects the crew key per crewmate.
+        mate = "(cd ~/firstmate && av inject +${personal.firstmateModel.keySecret} -- env FM_BACKEND=herdr pi)";
       };
     };
 

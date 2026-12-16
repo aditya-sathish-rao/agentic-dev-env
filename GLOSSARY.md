@@ -146,7 +146,7 @@ A file whose content Nix generates, unlike a linked file that only points at the
 
 ### personal.nix
 
-The one gitignored file at the repo root holding everything personal about this machine: the model and provider, the thinking levels, the supervision pin, the name of the vault secret holding the model key, the proxy upstream, the GitHub App id, the installation id and repository allowlist the [token broker](#token-broker) mints against, and the firstmate fork. Copy `personal.nix.example` to create it. `nix/personal.nix` is the tracked loader that merges it over generic defaults and hands it to every module as `personal`. Because a flake in a git repo cannot see an untracked file, `rebuild.sh` and `.githooks/check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`.
+The one gitignored file at the repo root holding everything personal about this machine: the first mate's model block (`firstmateModel`: provider, model, thinking level, key secret name, supervision pin) and the crew's (`crewModel`: provider, model, thinking level, key secret name, proxy upstream), because the two roles need not run the same model, the GitHub App id, the installation id and repository allowlist the [token broker](#token-broker) mints against, and the firstmate fork. Copy `personal.nix.example` to create it. `nix/personal.nix` is the tracked loader that merges it over generic defaults and hands it to every module as `personal`. Because a flake in a git repo cannot see an untracked file, `rebuild.sh` and `.githooks/check` export its absolute path as `AGENTIC_DEV_ENV_PERSONAL`.
 
 ### seeded file
 
@@ -174,7 +174,7 @@ The Automic Vault command-line tool, installed by the app's **Install av CLI** b
 
 ### approval
 
-The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for the secret named by `model.keySecret` (`MODEL_API_KEY` in the example) stops it asking on every `mate` launch.
+The prompt Automic Vault shows when something asks for a secret. Granting **Allow Launcher** to WezTerm for the secret named by `firstmateModel.keySecret` (`MODEL_API_KEY` in the example) stops it asking on every `mate` launch.
 
 ### hardening
 
@@ -198,11 +198,11 @@ The harness. It comes from its own flake input, so its version moves only when `
 
 ### pi wrapper
 
-`home/.local/bin/pi`, a thin script that shadows the real `pi`. A fresh crewmate pane has no model key, so the wrapper reads the secret's name from `~/.config/agentic-dev-env/model-key-secret` (generated from `personal.nix`) and re-runs itself under `av inject`. If `av` fails the launch stops rather than running signed out. Probes that need no key (`--help`, `--version`, `--list-models`, `auth`, `update`) pass straight through.
+`home/.local/bin/pi`, a thin script that shadows the real `pi`. A fresh crewmate pane has no model key, so the wrapper reads both roles' secret names from `~/.config/agentic-dev-env/firstmate-model-key-secret` and `~/.config/agentic-dev-env/crew-model-key-secret` (generated from `personal.nix`), picks by launch shape - a dispatched crewmate launch carries `--model` and gets the crew key, any other launch gets the first mate key - and re-runs itself under `av inject`. If `av` fails the launch stops rather than running signed out. Probes that need no key (`--help`, `--version`, `--list-models`, `auth`, `update`) pass straight through.
 
 ### mate
 
-The shell alias that starts the crew. It injects the key into the first mate only: roughly `av inject +<model.keySecret> -- env FM_BACKEND=herdr pi`, where the secret's name comes from `personal.nix`.
+The shell alias that starts the crew. It injects the first mate's key into the first mate only: roughly `av inject +<firstmateModel.keySecret> -- env FM_BACKEND=herdr pi`, where the secret's name comes from `personal.nix`.
 
 ### Firstmate
 
@@ -214,7 +214,7 @@ The pi session started by `mate` inside `~/firstmate`. It is the only agent you 
 
 ### crewmate
 
-An agent a first mate spawns for one task, in its own herdr tab and git worktree. Here it is pi on the model chosen by `personal.nix`.
+An agent a first mate spawns for one task, in its own herdr tab and git worktree. Here it is pi on the crew model (`crewModel` in `personal.nix`), named explicitly in `crew-dispatch.json`.
 
 ### captain
 
@@ -222,11 +222,11 @@ The human in the main conversation with the first mate. "Captain-worthy" means s
 
 ### supervision branch
 
-Firstmate's second conversation, beside the captain's chat, that triages fleet wakes in a model and escalates only what the captain should see. This repo pins it to the `model.supervision` values at `low` effort through the generated `~/firstmate/config/supervision-branch-*` files, while the captain's own conversation keeps `settings.json`'s model and effort.
+Firstmate's second conversation, beside the captain's chat, that triages fleet wakes in a model and escalates only what the captain should see. This repo pins it to the `firstmateModel.supervision` values at `low` effort through the generated `~/firstmate/config/supervision-branch-*` files, while the captain's own conversation keeps `settings.json`'s model and effort. (Inside the guest the pins follow the crew model, the only provider the guest configures.)
 
 ### crew-dispatch.json
 
-`~/firstmate/config/crew-dispatch.json`, generated from `personal.nix`. It declares the harness and provider crewmates use and omits the model, so they inherit the default from `settings.json`.
+`~/firstmate/config/crew-dispatch.json`, generated from `personal.nix`. It declares the harness, provider and model crewmates use (the `crewModel` block), so they never inherit the first mate's model from `settings.json`.
 
 ### effort (thinking level)
 
@@ -303,7 +303,7 @@ The `agent` Linux user inside the crew VM. Commands run through `crew-sandbox ru
 
 ### model gateway
 
-The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through the guest's `.pi/agent/models.json`, which `modules/guest/guest-pi.nix` renders from [personal.nix](#personalnix); the gateway checks the token in `/etc/crew-model-token`, replaces it with the real model key, the secret named by `model.keySecret` in `personal.nix` (`MODEL_API_KEY` in the example) that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` renders the guest's `settings.json` from the same place, and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
+The `/model` route beside the [egress proxy](#egress-proxy). The guest's [pi](#pi) points its configured provider at `http://host.lima.internal:3130/model` through the guest's `.pi/agent/models.json`, which `modules/guest/guest-pi.nix` renders from [personal.nix](#personalnix); the gateway checks the token in `/etc/crew-model-token`, replaces it with the real model key, the secret named by `crewModel.keySecret` in `personal.nix` (`CREW_MODEL_API_KEY` in the example) that only the proxy process holds, and forwards the request to the upstream set in `crew-sandbox.nix`. It is how the guest gets a model without ever holding the model key. `crew-sandbox check model` proves the route refuses an unauthenticated request and reaches the API with the host's key. `modules/guest/guest-pi.nix` renders the guest's `settings.json` from the same place, and `checks.aarch64-darwin.crew-sandbox-model-wiring` fails when the guest and the host services name different providers.
 
 ### token broker
 

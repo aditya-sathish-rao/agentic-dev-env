@@ -2,9 +2,9 @@
 # Mac has no Linux builder, and the guest has its own Nix.
 #
 # `modules/guest/guest-pi.nix` overrides the two pi files crew-sandbox ships, so the guest's
-# provider and model come from personal.nix rather than the module's DeepSeek
-# default. Without it the gateway would forward to a vendor the operator may no
-# longer hold a key for.
+# provider and model are the crew model from personal.nix rather than the module's
+# DeepSeek default. Without it the gateway would forward to a vendor the operator
+# may no longer hold a key for.
 #
 # The guest runs one architecture, so its packages resolve for that architecture
 # directly rather than through a per-system table.

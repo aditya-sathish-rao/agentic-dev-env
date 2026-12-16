@@ -13,6 +13,7 @@
   guestHost,
   guestPersonal,
   primary,
+  primaryPersonal,
   mini,
   template,
 }:
@@ -73,11 +74,43 @@ let
   # A missing provider is the drift these rows exist to catch. Defaulting to an
   # empty set makes the comparisons below false, so each fails with its own message
   # instead of an "attribute does not exist" evaluation error.
-  guestProvider = guestModels.providers.${guestPersonal.model.provider} or { };
+  guestProvider = guestModels.providers.${guestPersonal.crewModel.provider} or { };
 
   # The gateway modules/guest/guest-pi.nix builds. It is spelled out rather than
   # imported so this row catches a guest file that moved off it.
   gatewayUrl = "http://host.lima.internal:3130/model";
+
+  # --- firstmate-crew-model-split ---------------------------------------------
+  #
+  # The first mate and the crew run different models from different personal
+  # blocks. These rows read the host's rendered files back against the primary
+  # host's personal values and the guest's against the guest host's, so a
+  # module that reaches for the wrong block fails with the file that drifted
+  # rather than with a crewmate signed out weeks later.
+  hostFileText =
+    name:
+    let
+      files = primary.config.home-manager.users.${primary.config.system.primaryUser}.home.file;
+      text = files.${name}.text or null;
+    in
+    if builtins.isString text then text else "";
+  parseJsonFile = text: if text == "" then { } else builtins.fromJSON text;
+  hostSettings = parseJsonFile (hostFileText ".pi/agent/settings.json");
+  hostDispatch = parseJsonFile (hostFileText "firstmate/config/crew-dispatch.json");
+  hostDispatchProfile =
+    let
+      profile = builtins.head (hostDispatch.default or [ { } ]);
+    in
+    if builtins.isAttrs profile then profile else { };
+  guestDispatch = parseJsonFile (guestFileText "firstmate/config/crew-dispatch.json");
+  guestDispatchProfile =
+    let
+      profile = builtins.head (guestDispatch.default or [ { } ]);
+    in
+    if builtins.isAttrs profile then profile else { };
+  mateAlias =
+    primary.config.home-manager.users.${primary.config.system.primaryUser}.programs.zsh.shellAliases.mate
+      or "";
 
   # The guest is built from one host's merged values, so the services it must
   # agree with are that host's. Comparing it against a different host would read a
@@ -481,28 +514,115 @@ in
     expectEq "the guest provider's apiKey" "!cat /etc/crew-model-token" (guestProvider.apiKey or null)
   ))
   (row "crew-sandbox-model-wiring" "guest-default-provider" (
-    expectEq "the guest's defaultProvider" guestPersonal.model.provider (
+    expectEq "the guest's defaultProvider" guestPersonal.crewModel.provider (
       guestSettings.defaultProvider or null
     )
   ))
   (row "crew-sandbox-model-wiring" "guest-default-model" (
-    expectEq "the guest's defaultModel" guestPersonal.model.name (guestSettings.defaultModel or null)
+    expectEq "the guest's defaultModel" guestPersonal.crewModel.name (
+      guestSettings.defaultModel or null
+    )
   ))
   (row "crew-sandbox-model-wiring" "guest-default-thinking-level" (
-    expectEq "the guest's defaultThinkingLevel" guestPersonal.model.thinkingLevel (
+    expectEq "the guest's defaultThinkingLevel" guestPersonal.crewModel.thinkingLevel (
       guestSettings.defaultThinkingLevel or null
     )
   ))
 
   # The flags the launchd services are actually given, not the options they read.
   (row "crew-sandbox-model-wiring" "proxy-model-upstream" {
-    ok = hasFlag proxyArgs "model-upstream" guestPersonal.model.upstream;
-    msg = "the proxy arguments do not carry --model-upstream ${guestPersonal.model.upstream}: ${builtins.toJSON proxyArgs}";
+    ok = hasFlag proxyArgs "model-upstream" guestPersonal.crewModel.upstream;
+    msg = "the proxy arguments do not carry --model-upstream ${guestPersonal.crewModel.upstream}: ${builtins.toJSON proxyArgs}";
   })
   (row "crew-sandbox-model-wiring" "proxy-model-key-env" {
-    ok = hasFlag proxyArgs "model-key-env" guestPersonal.model.keySecret;
-    msg = "the proxy arguments do not carry --model-key-env ${guestPersonal.model.keySecret}: ${builtins.toJSON proxyArgs}";
+    ok = hasFlag proxyArgs "model-key-env" guestPersonal.crewModel.keySecret;
+    msg = "the proxy arguments do not carry --model-key-env ${guestPersonal.crewModel.keySecret}: ${builtins.toJSON proxyArgs}";
   })
+  # The host split: settings and supervision follow the first mate's model,
+  # dispatch names the crew model explicitly, and each key file carries its
+  # own role's secret name.
+  (row "firstmate-crew-model-split" "host-settings-provider" (
+    expectEq "the host's defaultProvider" primaryPersonal.firstmateModel.provider (
+      hostSettings.defaultProvider or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-settings-model" (
+    expectEq "the host's defaultModel" primaryPersonal.firstmateModel.name (
+      hostSettings.defaultModel or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-settings-thinking-level" (
+    expectEq "the host's defaultThinkingLevel" primaryPersonal.firstmateModel.thinkingLevel (
+      hostSettings.defaultThinkingLevel or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-dispatch-shared-quota" (
+    expectEq "the host's crew-dispatch shared_quota" true (hostDispatch.shared_quota or null)
+  ))
+  (row "firstmate-crew-model-split" "host-dispatch-harness" (
+    expectEq "the host's crew-dispatch harness" "pi" (hostDispatchProfile.harness or null)
+  ))
+  (row "firstmate-crew-model-split" "host-dispatch-provider" (
+    expectEq "the host's crew-dispatch provider" primaryPersonal.crewModel.provider (
+      hostDispatchProfile.provider or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-dispatch-model" (
+    expectEq "the host's crew-dispatch model" primaryPersonal.crewModel.name (
+      hostDispatchProfile.model or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-supervision-model" (
+    expectEq "the host's supervision-branch-model"
+      "${primaryPersonal.firstmateModel.supervision.provider}/${primaryPersonal.firstmateModel.supervision.name}"
+      (hostFileText "firstmate/config/supervision-branch-model")
+  ))
+  (row "firstmate-crew-model-split" "host-supervision-effort" (
+    expectEq "the host's supervision-branch-effort"
+      primaryPersonal.firstmateModel.supervision.thinkingLevel
+      (hostFileText "firstmate/config/supervision-branch-effort")
+  ))
+  (row "firstmate-crew-model-split" "host-mate-key" {
+    ok =
+      lib.hasInfix primaryPersonal.firstmateModel.keySecret mateAlias
+      && (
+        primaryPersonal.crewModel.keySecret == primaryPersonal.firstmateModel.keySecret
+        || !(lib.hasInfix primaryPersonal.crewModel.keySecret mateAlias)
+      );
+    msg = "the mate alias is `${mateAlias}`, expected it to inject the first mate's key secret ${primaryPersonal.firstmateModel.keySecret} and no other role's key.";
+  })
+  (row "firstmate-crew-model-split" "host-firstmate-key-file" (
+    expectEq "the firstmate-model-key-secret file" primaryPersonal.firstmateModel.keySecret (
+      hostFileText ".config/agentic-dev-env/firstmate-model-key-secret"
+    )
+  ))
+  (row "firstmate-crew-model-split" "host-crew-key-file" (
+    expectEq "the crew-model-key-secret file" primaryPersonal.crewModel.keySecret (
+      hostFileText ".config/agentic-dev-env/crew-model-key-secret"
+    )
+  ))
+  # The guest split: dispatch and supervision both follow the crew model,
+  # because the crew provider is the only one the guest's pi configures.
+  (row "firstmate-crew-model-split" "guest-dispatch-provider" (
+    expectEq "the guest's crew-dispatch provider" guestPersonal.crewModel.provider (
+      guestDispatchProfile.provider or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "guest-dispatch-model" (
+    expectEq "the guest's crew-dispatch model" guestPersonal.crewModel.name (
+      guestDispatchProfile.model or null
+    )
+  ))
+  (row "firstmate-crew-model-split" "guest-supervision-model" (
+    expectEq "the guest's supervision-branch-model"
+      "${guestPersonal.crewModel.provider}/${guestPersonal.crewModel.name}"
+      (guestFileText "firstmate/config/supervision-branch-model")
+  ))
+  (row "firstmate-crew-model-split" "guest-supervision-effort" (
+    expectEq "the guest's supervision-branch-effort" guestPersonal.crewModel.thinkingLevel (
+      guestFileText "firstmate/config/supervision-branch-effort"
+    )
+  ))
   (row "crew-sandbox-model-wiring" "broker-app-id" {
     ok = hasFlag brokerArgs "app-id" guestPersonal.githubApp.id;
     msg = "the broker arguments do not carry --app-id ${guestPersonal.githubApp.id}: ${builtins.toJSON brokerArgs}";

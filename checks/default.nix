@@ -19,6 +19,7 @@
   guestHost,
   guestPersonal,
   primary,
+  primaryPersonal,
   mini,
   template,
 }:
@@ -32,6 +33,7 @@ let
       guestHost
       guestPersonal
       primary
+      primaryPersonal
       mini
       template
       ;

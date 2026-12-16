@@ -1,9 +1,11 @@
 # The machine owner's personal values: one shared file, plus a per-host overlay.
 #
-# `personal.nix` at the repo root is gitignored: it holds the model and provider,
-# the vault secret that holds the model key, the proxy upstream, the GitHub App id
-# and the firstmate fork. Copy `personal.nix.example` to `personal.nix` and edit.
-# A secret's NAME belongs there; its value belongs in Automic Vault.
+# `personal.nix` at the repo root is gitignored: it holds the first mate's model
+# and the crew's model (two blocks, because they need not be the same model),
+# the vault secret names holding their keys, the proxy upstream the crew model
+# is forwarded to, the GitHub App id and the firstmate fork. Copy
+# `personal.nix.example` to `personal.nix` and edit. A secret's NAME belongs
+# there; its value belongs in Automic Vault.
 #
 # A value that genuinely differs between machines goes in `personal.<host>.nix`
 # beside it, where <host> is the configuration name flake.nix builds (primary or
@@ -22,8 +24,8 @@
 # absent the generic defaults below apply, so a fresh clone still evaluates.
 #
 # The merged value also carries `_placeholders`: the dotted attribute paths that
-# still hold one of the generic defaults below, so a partial file that leaves the
-# provider, the model, the key secret, the App id or the upstream unset is visible
+# still hold one of the generic defaults below, so a partial file that leaves a
+# provider, a model, a key secret, the App id or the upstream unset is visible
 # instead of silent. It is computed over the merged result, so a placeholder left
 # in either file is reported. It only reports them; nothing here fails on them.
 {
@@ -63,17 +65,28 @@ let
   ];
 
   defaults = {
-    model = {
+    # The first mate's own model: what `mate` starts, what settings.json
+    # defaults to, and what the supervision branch follows. It talks to its
+    # provider directly, so it carries no proxy upstream.
+    firstmateModel = {
       provider = "<provider>";
       name = "<model>";
       thinkingLevel = "high";
       keySecret = "MODEL_API_KEY";
-      upstream = "https://api.example.com";
       supervision = {
         provider = "<provider>";
         name = "<model>";
         thinkingLevel = "low";
       };
+    };
+    # The crew's model: what crewmate panes and the guest run. The host proxy
+    # forwards it to `upstream` and holds `keySecret`; the guest never sees it.
+    crewModel = {
+      provider = "<provider>";
+      name = "<model>";
+      thinkingLevel = "high";
+      keySecret = "CREW_MODEL_API_KEY";
+      upstream = "https://api.example.com";
     };
     githubApp.id = "<app-id>";
     firstmate = {
@@ -98,7 +111,7 @@ let
 
   merged = merge (merge defaults (readIfPresent path)) (readIfPresent overlayPath);
 
-  # Every string leaf, as `{ path = "model.provider"; value = "..."; }`, where the
+  # Every string leaf, as `{ path = "firstmateModel.provider"; value = "..."; }`, where the
   # path is the dotted attribute path a person would edit. Attrsets recurse;
   # anything that is not a string in the end is skipped rather than guessed at.
   leaves =

@@ -35,7 +35,7 @@ sequenceDiagram
     participant GH as GitHub (hardened gh)
 
     You->>Mate: mate
-    Mate->>AV: av inject + the secret named by model.keySecret -- env FM_BACKEND=herdr pi
+    Mate->>AV: av inject + the secret named by firstmateModel.keySecret -- env FM_BACKEND=herdr pi
     AV-->>FM: starts pi with the key, for this process only
     You->>FM: describe what you want built
     FM->>FM: split the request into parallel tasks
@@ -54,10 +54,12 @@ sequenceDiagram
 Key things this shows:
 
 - The **first mate** gets its key from `mate`. **Crewmates** get theirs from the `pi` wrapper,
-  because herdr's server never saw the key. The wrapper reads the secret's name from
-  `~/.config/agentic-dev-env/model-key-secret` (generated from `personal.nix`) and re-runs
-  itself under `av inject`, so each worker holds the key only while it runs, and if `av` fails
-  the launch stops instead of running signed out. Probes that cannot use a key (`--help`,
+  because herdr's server never saw the key. The wrapper reads both roles' secret names from
+  `~/.config/agentic-dev-env/firstmate-model-key-secret` and
+  `~/.config/agentic-dev-env/crew-model-key-secret` (generated from `personal.nix`): a
+  dispatched crewmate launch carries `--model` and gets the crew key, any other launch gets
+  the first mate key. It re-runs itself under `av inject`, so each worker holds its key only
+  while it runs, and if `av` fails the launch stops instead of running signed out. Probes that cannot use a key (`--help`,
   `--version`, `--list-models`, `auth`, `update`) pass straight through, so firstmate's version
   detection never waits on a vault approval.
 - Fleet polling never reaches a model. A bash watcher blocks on herdr's event stream, absorbs benign wake-ups itself, and wakes the supervision branch only for a real transition or decision.
@@ -66,24 +68,23 @@ Key things this shows:
 
 ```mermaid
 flowchart LR
-    P["personal.nix<br/>(gitignored)<br/>provider, model, thinking level,<br/>key secret, upstream, App id, fork"]
-    S["~/.pi/agent/settings.json<br/>provider: &lt;provider&gt;<br/>model: &lt;model&gt;<br/>thinking: high"]
-    D["~/firstmate/config/crew-dispatch.json<br/>profile: harness pi, provider &lt;provider&gt;<br/>no model, so it inherits"]
+    P["personal.nix<br/>(gitignored)<br/>firstmateModel and crewModel:<br/>provider, model, thinking level,<br/>key secret; crew upstream, App id, fork"]
+    S["~/.pi/agent/settings.json<br/>the first mate's model<br/>provider: &lt;provider&gt;<br/>model: &lt;model&gt;<br/>thinking: high"]
+    D["~/firstmate/config/crew-dispatch.json<br/>profile: harness pi<br/>provider &lt;crew-provider&gt;<br/>model &lt;crew-model&gt;"]
     SB["~/firstmate/config/supervision-branch-model<br/>and supervision-branch-effort<br/>&lt;provider&gt;/&lt;model&gt; at low"]
 
     P -- "generated at activation" --> S
     P -- "generated at activation" --> D
     P -- "generated at activation" --> SB
     S --> FM["First mate<br/>(captain's chat)"]
-    S --> CM["Crewmates"]
-    D --> CM
+    D --> CM["Crewmates"]
     SB --> SUP["Supervision branch<br/>(fleet triage)"]
 ```
 
-- `personal.nix` is the single source. `nix/personal.nix` merges it over generic defaults and hands it to every module as `personal`.
-- `~/.pi/agent/settings.json` is generated from it and owns the model every agent starts on: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try another model, edit `personal.nix` and run `nix run .#rebuild`. The file is generated rather than linked because pi writes `lastChangelogVersion` into it, so a hand edit would be overwritten anyway.
-- `~/firstmate/config/crew-dispatch.json` is generated too. It declares one profile and deliberately omits the model, so crewmates inherit the `settings.json` default. With `shared_quota: true`, the `quota-array-dispatch` skill resolves the declared profile in order and makes no quota call, since there is one provider and one budget.
-- `supervision-branch-model` and `-effort` pin the supervision branch to the `model.supervision` values at `low` effort, while the captain keeps `high`. Routine triage is cheap, and anything captain-worthy still reaches the main conversation. A pin applies when the next `mate` session opens. `/supervision-model` rewrites these files in place, so run `nix run .#rebuild` afterwards to put the declarative pins back.
+- `personal.nix` is the single source, in two blocks because the first mate and the crew need not run the same model. `nix/personal.nix` merges it over generic defaults and hands it to every module as `personal`.
+- `~/.pi/agent/settings.json` is generated from `firstmateModel` and owns the first mate's own model: `defaultProvider`, `defaultModel`, `defaultThinkingLevel`. To try another model, edit `personal.nix` and run `nix run .#rebuild`. The file is generated rather than linked because pi writes `lastChangelogVersion` into it, so a hand edit would be overwritten anyway.
+- `~/firstmate/config/crew-dispatch.json` is generated too, from `crewModel`. It declares one profile naming the harness, provider and model explicitly, so crewmates run the crew model rather than inheriting `settings.json`'s first mate model. With `shared_quota: true`, the `quota-array-dispatch` skill resolves the declared profile in order and makes no quota call, since there is one provider and one budget.
+- `supervision-branch-model` and `-effort` pin the supervision branch to the `firstmateModel.supervision` values at `low` effort, while the captain keeps `high`. Routine triage is cheap, and anything captain-worthy still reaches the main conversation. A pin applies when the next `mate` session opens. `/supervision-model` rewrites these files in place, so run `nix run .#rebuild` afterwards to put the declarative pins back.
 
 ## What a rebuild automates and what it does not
 
@@ -247,7 +248,7 @@ nix run .#crew-sandbox -- check toolchain  # the guest's tools
 nix run .#crew-sandbox -- check broker     # one repo, one token, revocable
 nix run .#crew-sandbox -- check redteam    # the adversarial transcript
 nix run .#crew-sandbox -- check all --expected-tools "pi gh" \
-  --model-upstream <model.upstream> --model-key-env <model.keySecret> \
+  --model-upstream <crewModel.upstream> --model-key-env <crewModel.keySecret> \
   --app-id <githubApp.id> --other-repo <owner>/<name>
 nix run .#crew-sandbox -- down              # stop the VM and revoke broker tokens
 nix run .#crew-sandbox -- destroy           # delete the guest and its disk
@@ -325,18 +326,20 @@ What the definition and the two host services guarantee, and what each gate re-p
   through `models.json`, so the guest does not need a TLS-terminating proxy. Its configured
   provider points at `http://host.lima.internal:3130/model`, a gateway route beside the host
   proxy. The guest presents a random token created inside the VM (`/etc/crew-model-token`), and
-  only the host proxy process ever holds the real key, the secret named by `model.keySecret` in
-  `personal.nix` (`MODEL_API_KEY` in the example), injected from the vault when the host proxy
+  only the host proxy process ever holds the real key, the secret named by `crewModel.keySecret` in
+  `personal.nix` (`CREW_MODEL_API_KEY` in the example), injected from the vault when the host proxy
   agent starts. The gateway strips the guest's `Authorization` header, adds the
   real one, forwards only `GET /models` and `POST /chat/completions` to the upstream set in
   `crew-sandbox.nix`, and refuses the route when either half is missing. `check model` proves a
   request without the token is refused, a request with it reaches the API, and no environment
   value in the guest is the real key.
 
-  Both halves come from `personal.nix`: `modules/darwin/crew-sandbox.nix` passes `model.upstream`
-  and `model.keySecret` to the host services, and `modules/guest/guest-pi.nix` renders the
-  guest's `models.json` and `settings.json` from `model.provider`, `model.name` and
-  `model.thinkingLevel`. `checks.aarch64-darwin.crew-sandbox-model-wiring` reads the settled
+  Both halves come from the crew block in `personal.nix`: `modules/darwin/crew-sandbox.nix`
+  passes `crewModel.upstream` and `crewModel.keySecret` to the host services, and
+  `modules/guest/guest-pi.nix` renders the guest's `models.json` and `settings.json` from
+  `crewModel.provider`, `crewModel.name` and `crewModel.thinkingLevel` - the guest runs
+  crewmates, so it follows the crew model, and the guest's dispatch and supervision pins do
+  the same. `checks.aarch64-darwin.crew-sandbox-model-wiring` reads the settled
   values from both and fails when they disagree, so the two cannot drift apart again. The
   upstream must be the provider's OpenAI-compatible base, because the gateway appends
   `/chat/completions` to whatever base it is given: OpenRouter needs the trailing `/api/v1`,

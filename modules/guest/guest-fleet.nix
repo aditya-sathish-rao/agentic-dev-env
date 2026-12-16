@@ -48,13 +48,16 @@ in
 
   # The guest's `.pi/agent/models.json` and `settings.json` are declared in
   # `modules/guest/guest-pi.nix` and nowhere else: that module `mkForce`s them so
-  # they name the model personal.nix declares rather than crew-sandbox's DeepSeek
-  # default.
+  # they name the crew model personal.nix declares rather than crew-sandbox's
+  # DeepSeek default.
   # Defining them here too would be dead weight, because mkForce replaces the
   # whole entry and the copy here never rendered.
   #
-  # The first mate's dispatch config and supervision pins are generated from
-  # personal.nix for the same reason.
+  # The dispatch config and supervision pins below follow the crew model for
+  # the same reason guest-pi.nix does: the guest runs crewmates through the
+  # host gateway, and the crew provider is the only provider the guest's pi
+  # configures. A supervision pin naming the first mate's provider would point
+  # the guest's supervision branch at a provider it has no route to.
   home = {
     file = {
       "firstmate/config/crew-dispatch.json".text = builtins.toJSON {
@@ -62,13 +65,14 @@ in
         default = [
           {
             harness = "pi";
-            provider = personal.model.provider;
+            provider = personal.crewModel.provider;
+            model = personal.crewModel.name;
           }
         ];
       };
       "firstmate/config/supervision-branch-model".text =
-        "${personal.model.supervision.provider}/${personal.model.supervision.name}";
-      "firstmate/config/supervision-branch-effort".text = personal.model.supervision.thinkingLevel;
+        "${personal.crewModel.provider}/${personal.crewModel.name}";
+      "firstmate/config/supervision-branch-effort".text = personal.crewModel.thinkingLevel;
       # The upstream URL as configuration only: the guest clone carries no remote,
       # so /updatefirstmate has nothing to fetch from.
       "firstmate/config/firstmate-upstream-url".text = personal.firstmate.upstream;

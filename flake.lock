@@ -46,17 +46,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797344998,
-        "narHash": "sha256-s+Wo+GYTjVLyOiLcftrX83nPUNoTAs+XkI0vRjw9BwA=",
+        "lastModified": 1797440749,
+        "narHash": "sha256-bUxXushHh0ppJI9tq+UxwZhLooq7DSqynawXcE7IL1Q=",
         "owner": "aditya-sathish-rao",
         "repo": "crew-sandbox",
-        "rev": "c288c84aab8695e95dbebd4bc376a38f7eda08c0",
+        "rev": "f4ff2708f552dc006c65f5f05a807120a6c356b9",
         "type": "github"
       },
       "original": {
         "owner": "aditya-sathish-rao",
         "repo": "crew-sandbox",
-        "rev": "c288c84aab8695e95dbebd4bc376a38f7eda08c0",
+        "rev": "f4ff2708f552dc006c65f5f05a807120a6c356b9",
         "type": "github"
       }
     },

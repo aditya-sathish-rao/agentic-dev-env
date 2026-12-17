@@ -219,7 +219,7 @@ flowchart LR
     GX -. "everything else" .-> X(("refused"))
     V --> GX
     V --> BR
-    BR -.- TOK["one task, one token, handed over at spawn<br/>(not wired for the vm lane yet)"]
+    BR -.- TOK["one task, one token, kept on the host<br/>repository work moves as bundles"]
     BR -- "one repo, one PR" --> GH
 ```
 
@@ -275,8 +275,10 @@ Both hosts set `crew.targets`, so both start the proxy at login and both need th
 rebuild does not restart an agent you booted out, because its plist is unchanged; the
 `launchctl load` above does, and so does logging out and back in.
 
-The CLI has no `shell`, `apply` or `kill` subcommands: use `run -- <command>` for guest commands,
-and follow the upstream README's guest-configuration steps.
+The CLI has no `shell` or `kill` subcommands: use `run -- <command>` for guest commands. To
+switch the guest to this flake's pinned generation, use `crew-sandbox apply --flake
+<ref>#agent@aarch64-linux --expected-tools "pi git gh herdr"`, which verifies the landed
+activation; `attach` is the interactive counterpart to `run`.
 
 What the definition and the two host services guarantee, and what each gate re-proves:
 

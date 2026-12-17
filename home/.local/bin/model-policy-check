@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2088 # warning messages display literal tilde paths on purpose
+# Check the split model policy: which provider/model each role may run.
+#
+# The policy is data generated from personal.nix into
+# ~/.config/agentic-dev-env/model-policy.json (see modules/home/home.nix):
+# the first mate's model, the supervision pin, the crew model, and the values
+# settings.json, crew-dispatch.json and the supervision pin are expected to
+# carry on this machine. No tracked file names a provider. One rule lives in
+# code instead, because it is about a provider, not a role's values:
+# no OpenRouter model runs unless the policy names that exact pair for a
+# role (on this machine the crew pair is the one Muse Ember model).
+#
+# Modes:
+#   (default)  compare the generated files on disk against the policy
+#   --active   check one launched/running provider+model against the policy
+#              (with --role, against that role's share of it)
+#   --notify   also append violations to the model-policy log and, on macOS,
+#              raise a notification
+#
+# Violations print as `model-policy: ...` lines and exit 1; clean exits 0
+# silently; usage errors exit 2. A missing policy file is not a violation by
+# itself (a machine built before the policy existed has none): only the
+# OpenRouter rule can be judged then. Placeholder entries (still holding a
+# holding angle-bracket template values from a fresh clone) are skipped:
+# there is no configured policy to judge against yet.
+#
+# The pi extension (home/.pi/agent/extensions/model-policy.ts) applies the
+# same rules inside a session; this script is the same check at the shell
+# boundary, for launches and for sessions already running.
+set -u
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+state_home=${XDG_STATE_HOME:-$HOME/.local/state}
+policy_file="${ADE_MODEL_POLICY_FILE:-$config_home/agentic-dev-env/model-policy.json}"
+log_file="${ADE_MODEL_POLICY_LOG:-$state_home/agentic-dev-env/model-policy.log}"
+settings_file="$HOME/.pi/agent/settings.json"
+dispatch_file="$HOME/firstmate/config/crew-dispatch.json"
+supervision_file="$HOME/firstmate/config/supervision-branch-model"
+
+mode=files
+role=''
+provider=''
+model=''
+notify=0
+usage() {
+  echo "usage: model-policy-check [--active] [--role firstmate|crew] [--provider P] [--model M] [--notify] [--policy FILE]" >&2
+  exit 2
+}
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --active)
+      mode=active
+      shift
+      ;;
+    --notify)
+      notify=1
+      shift
+      ;;
+    --role)
+      [[ $# -ge 2 ]] || usage
+      role=$2
+      shift 2
+      ;;
+    --role=*)
+      role=${1#*=}
+      shift
+      ;;
+    --provider)
+      [[ $# -ge 2 ]] || usage
+      provider=$2
+      shift 2
+      ;;
+    --provider=*)
+      provider=${1#*=}
+      shift
+      ;;
+    --model)
+      [[ $# -ge 2 ]] || usage
+      model=$2
+      shift 2
+      ;;
+    --model=*)
+      model=${1#*=}
+      shift
+      ;;
+    --policy)
+      [[ $# -ge 2 ]] || usage
+      policy_file=$2
+      shift 2
+      ;;
+    --policy=*)
+      policy_file=${1#*=}
+      shift
+      ;;
+    *) usage ;;
+  esac
+done
+case $role in
+  '' | firstmate | crew) ;;
+  *) usage ;;
+esac
+
+violations=()
+is_placeholder() { [[ $1 == *'<'* ]]; }
+add_violation() { violations+=("$1"); }
+
+# JSON readers. jq when present (the host profile installs it); otherwise a
+# targeted extraction of the known flat keys, which is all the generated
+# files and the policy carry. Returns empty when the key is absent.
+json_value() { # file, path like .a.b or .a[0].b, key (last-resort fallback)
+  local file=$1 filter=$2 key=$3
+  if command -v jq >/dev/null 2>&1; then
+    jq -r "$filter // empty" "$file" 2>/dev/null || true
+  elif command -v node >/dev/null 2>&1; then
+    # shellcheck disable=SC2016 # the $1 in the node program is a regex group, not shell
+    node -e 'const fs=require("fs");const path=process.argv[2].replace(/^\./,"").replace(/\[(\d+)\]/g,".$1");let v;try{v=JSON.parse(fs.readFileSync(process.argv[1],"utf8"))}catch(e){process.exit(0)}for(const k of path.split(".")){if(v==null){v="";break}v=v[k]}process.stdout.write(v==null?"":String(v))' -- "$file" "$filter" 2>/dev/null || true
+  else
+    sed -n "s/.*\"$key\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$file" 2>/dev/null | head -n 1
+  fi
+}
+# Policy entries: "<entry>_provider" / "<entry>_model" per role name.
+policy_present=0
+declare -A pair_provider=() pair_model=()
+load_policy() {
+  [[ -r $policy_file ]] || return 0
+  policy_present=1
+  local entry
+  for entry in firstmate supervision crew settings dispatch supervisionFile; do
+    pair_provider[$entry]=$(json_value "$policy_file" ".${entry}.provider" provider)
+    pair_model[$entry]=$(json_value "$policy_file" ".${entry}.model" model)
+  done
+}
+load_policy
+
+entry_usable() { # entry -> 0 when it names a real provider/model
+  local p=${pair_provider[$1]:-} m=${pair_model[$1]:-}
+  [[ -n $p && -n $m ]] || return 1
+  is_placeholder "$p" && return 1
+  is_placeholder "$m" && return 1
+  return 0
+}
+pair_of() { printf '%s/%s' "${pair_provider[$1]:-}" "${pair_model[$1]:-}"; }
+join_pairs() { # entry... -> "p/m, p/m" over usable entries, de-duplicated
+  local out='' entry pair
+  for entry in "$@"; do
+    entry_usable "$entry" || continue
+    pair=$(pair_of "$entry")
+    case ", $out," in *", $pair,"*) continue ;; esac
+    out="${out:+$out, }$pair"
+  done
+  printf '%s' "$out"
+}
+in_role() { # provider model entry... -> 0 when the pair is one of the entries
+  local p=$1 m=$2
+  shift 2
+  local entry
+  for entry in "$@"; do
+    entry_usable "$entry" || continue
+    [[ $p == "${pair_provider[$entry]}" && $m == "${pair_model[$entry]}" ]] && return 0
+  done
+  return 1
+}
+
+check_active() { # provider model
+  local p=$1 m=$2
+  # OpenRouter reports the free tier of a model under a :free slug suffix
+  # (live crew sessions run meta/muse-ember-1.1:free). That is the same
+  # model id, not another model, so comparisons use the canonical id with
+  # only that suffix stripped; messages keep the id as launched.
+  local cm=${m%:free}
+  [[ -n $p || -n $m ]] || return 0
+  # The provider-wide rule, judged even with no policy file: an OpenRouter
+  # model no policy entry names is a violation. With a usable policy the
+  # exact-pair checks below judge it instead (and name the allowed pairs).
+  if [[ $p == openrouter && -n $m && $policy_present -eq 1 ]] && [[ -z $(join_pairs firstmate supervision crew settings dispatch supervisionFile) ]]; then
+    add_violation "openrouter/$m is not allowed: OpenRouter may only run the crew model named in the model policy"
+    return 0
+  fi
+  if [[ $p == openrouter && -n $m && $policy_present -eq 0 ]]; then
+    add_violation "openrouter/$m is not allowed: OpenRouter may only run the crew model named in the model policy"
+    return 0
+  fi
+  # Provider named, no model: judge the provider against the role's share.
+  if [[ -n $p && -z $m ]]; then
+    if [[ $p == openrouter ]]; then
+      add_violation "openrouter launched without an explicit model; OpenRouter may only run the crew model named in the model policy"
+      return 0
+    fi
+    [[ $policy_present -eq 1 ]] || return 0
+    local entries providers
+    case $role in
+      firstmate) entries=(settings firstmate supervision) ;;
+      crew) entries=(crew supervision) ;;
+      *) entries=(firstmate supervision crew) ;;
+    esac
+    providers=$(join_pairs "${entries[@]}")
+    if [[ -n $providers ]] && ! in_role "$p" "${pair_model[${entries[0]}]:-}" "${entries[@]}"; then
+      # in_role needs a model; compare providers directly instead.
+      local found=1 entry
+      for entry in "${entries[@]}"; do
+        if entry_usable "$entry" && [[ $p == "${pair_provider[$entry]}" ]]; then
+          found=0
+          break
+        fi
+      done
+      [[ $found -eq 0 ]] || add_violation "provider $p is not a provider in the ${role:-policy} model policy (allowed pairs: $providers)"
+    fi
+    return 0
+  fi
+  # Model named, no provider: judge the bare model id.
+  if [[ -z $p && -n $m ]]; then
+    [[ $policy_present -eq 1 ]] || return 0
+    local entries2
+    case $role in
+      firstmate) entries2=(settings firstmate supervision) ;;
+      crew) entries2=(crew supervision) ;;
+      *) entries2=(firstmate supervision crew) ;;
+    esac
+    local found2=1 entry2
+    for entry2 in "${entries2[@]}"; do
+      if entry_usable "$entry2" && [[ $cm == "${pair_model[$entry2]}" ]]; then
+        found2=0
+        break
+      fi
+    done
+    [[ $found2 -eq 0 ]] || add_violation "$m is not a model in the ${role:-policy} policy (expected: $(join_pairs "${entries2[@]}"))"
+    return 0
+  fi
+  # Both named.
+  [[ $policy_present -eq 1 ]] || return 0
+  case $role in
+    crew)
+      if [[ -z $(join_pairs crew supervision) ]]; then
+        if [[ $p == openrouter ]]; then
+          add_violation "openrouter/$m is not allowed: OpenRouter may only run the crew model named in the model policy"
+        fi
+        return 0
+      fi
+      in_role "$p" "$cm" crew supervision && return 0
+      add_violation "$p/$m is not the crew model in the model policy (expected: $(join_pairs crew supervision))"
+      ;;
+    firstmate)
+      if [[ -z $(join_pairs settings firstmate supervision) ]]; then
+        if [[ $p == openrouter ]]; then
+          add_violation "openrouter/$m is not allowed: OpenRouter may only run the crew model named in the model policy"
+        fi
+        return 0
+      fi
+      in_role "$p" "$cm" settings firstmate supervision && return 0
+      add_violation "$p/$m is not the firstmate model in the model policy (expected: $(join_pairs settings firstmate supervision))"
+      ;;
+    *)
+      [[ -n $(join_pairs firstmate supervision crew settings dispatch supervisionFile) ]] || return 0
+      in_role "$p" "$cm" firstmate supervision crew settings dispatch supervisionFile && return 0
+      add_violation "$p/$m is not in the model policy (allowed: $(join_pairs firstmate supervision crew))"
+      ;;
+  esac
+}
+
+check_files() {
+  [[ $policy_present -eq 1 ]] || return 0
+  local p m got
+  if entry_usable settings; then
+    if [[ ! -r $settings_file ]]; then
+      add_violation "~/.pi/agent/settings.json is missing, expected it to name $(pair_of settings)"
+    else
+      p=$(json_value "$settings_file" .defaultProvider defaultProvider)
+      m=$(json_value "$settings_file" .defaultModel defaultModel)
+      if [[ $p != "${pair_provider[settings]}" || $m != "${pair_model[settings]}" ]]; then
+        add_violation "~/.pi/agent/settings.json names ${p:-none}/${m:-none}, expected $(pair_of settings)"
+      fi
+    fi
+  fi
+  if entry_usable dispatch; then
+    if [[ ! -r $dispatch_file ]]; then
+      add_violation "~/firstmate/config/crew-dispatch.json is missing, expected it to name $(pair_of dispatch)"
+    else
+      p=$(json_value "$dispatch_file" '.default[0].provider' provider)
+      m=$(json_value "$dispatch_file" '.default[0].model' model)
+      if [[ $p != "${pair_provider[dispatch]}" || $m != "${pair_model[dispatch]}" ]]; then
+        add_violation "~/firstmate/config/crew-dispatch.json names ${p:-none}/${m:-none}, expected $(pair_of dispatch)"
+      fi
+    fi
+  fi
+  if entry_usable supervisionFile; then
+    if [[ ! -r $supervision_file ]]; then
+      add_violation "~/firstmate/config/supervision-branch-model is missing, expected it to name $(pair_of supervisionFile)"
+    else
+      got=$(tr -d '[:space:]' <"$supervision_file")
+      if [[ $got != "$(pair_of supervisionFile)" ]]; then
+        add_violation "~/firstmate/config/supervision-branch-model names ${got:-empty}, expected $(pair_of supervisionFile)"
+      fi
+    fi
+  fi
+}
+
+if [[ $mode == active ]]; then
+  check_active "$provider" "$model"
+else
+  check_files
+fi
+
+if [[ ${#violations[@]} -gt 0 ]]; then
+  for v in "${violations[@]}"; do
+    printf 'model-policy: %s\n' "$v"
+  done
+  if [[ $notify -eq 1 ]]; then
+    mkdir -p "$(dirname "$log_file")" 2>/dev/null || true
+    stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown-time)
+    for v in "${violations[@]}"; do
+      printf '%s pid=%s source=model-policy-check %s\n' "$stamp" "$$" "$v" >>"$log_file" 2>/dev/null || true
+    done
+    if [[ $(uname -s 2>/dev/null) == Darwin && -z ${ADE_MODEL_POLICY_NOTIFY:-} ]]; then
+      msg=$(printf '%s; ' "${violations[@]}")
+      msg=${msg%; }
+      osascript -e "display notification \"$msg\" with title \"model policy warning\"" >/dev/null 2>&1 &
+    fi
+  fi
+  exit 1
+fi
+exit 0

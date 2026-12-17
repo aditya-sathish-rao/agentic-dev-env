@@ -227,6 +227,11 @@ if [[ "$mode" == all ]]; then
   # malformed name is refused before it can be expanded.
   "$root/tests/pi-key-name.test.sh"
 
+  # The split model policy: the checker, the wrapper's launch warning and
+  # the pi extension all judge against the generated policy, so prove each
+  # surface warns on the stale shapes and stays silent when compliant.
+  "$root/tests/model-policy.test.sh"
+
   # The rebuild's last refusals stand between a checkout and root-owned
   # activation, so prove each rule here, before any configuration is evaluated.
   # The rules run from scripts/lib/rebuild-lib.sh against scratch repositories

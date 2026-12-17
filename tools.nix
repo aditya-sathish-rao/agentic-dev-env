@@ -22,4 +22,8 @@ with pkgs;
   deadnix
   shellcheck
   selene
+  # tests/model-policy.test.sh runs the model-policy pi extension's pure
+  # checks under node, so the gate needs the same Node major the harness
+  # ships (home.nix's nodejs_24) rather than whatever a machine has.
+  nodejs_24
 ]

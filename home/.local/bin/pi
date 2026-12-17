@@ -80,6 +80,114 @@ for arg in "$@"; do
   esac
 done
 
+# Model-policy warning, before the harness starts. The role below is the
+# same launch shape that picks the key: an explicit --model/--provider flag
+# is a dispatched (crew) launch, anything else runs settings.json's first
+# mate default. ADE_PI_ROLE tells the in-session extension which role this
+# launch claimed, so a later /model switch is judged against it. The check
+# is warning-only and fail-open: it never stops the launch. It runs once -
+# ADE_MODEL_POLICY_LAUNCH_WARNED rides through the av inject re-exec below,
+# so the second pass of this wrapper does not warn twice.
+launch_provider=''
+launch_model=''
+has_launch_flag=0
+launch_args=("$@")
+for ((i = 0; i < ${#launch_args[@]}; i++)); do
+  case ${launch_args[$i]} in
+    --model)
+      has_launch_flag=1
+      if [[ $((i + 1)) -lt ${#launch_args[@]} ]]; then launch_model=${launch_args[$((i + 1))]}; fi
+      ;;
+    --model=*)
+      has_launch_flag=1
+      launch_model=${launch_args[$i]#*=}
+      ;;
+    --provider)
+      has_launch_flag=1
+      if [[ $((i + 1)) -lt ${#launch_args[@]} ]]; then launch_provider=${launch_args[$((i + 1))]}; fi
+      ;;
+    --provider=*)
+      has_launch_flag=1
+      launch_provider=${launch_args[$i]#*=}
+      ;;
+  esac
+done
+# pi also takes --model as provider/model; split it only when no separate
+# --provider was given (a crew model id itself contains a slash).
+if [[ -z $launch_provider && $launch_model == */* ]]; then
+  launch_provider=${launch_model%%/*}
+  launch_model=${launch_model#*/}
+fi
+if [[ $has_launch_flag -eq 1 ]]; then
+  export ADE_PI_ROLE=crew
+else
+  export ADE_PI_ROLE=firstmate
+fi
+
+if [[ -z ${ADE_MODEL_POLICY_LAUNCH_WARNED:-} ]]; then
+  export ADE_MODEL_POLICY_LAUNCH_WARNED=1
+  policy_checker=${ADE_MODEL_POLICY_CHECK:-"$HOME/.local/bin/model-policy-check"}
+  policy_warnings=''
+  if [[ -x $policy_checker ]]; then
+    if [[ $has_launch_flag -eq 1 ]]; then
+      policy_warnings=$(
+        "$policy_checker" --active --role crew --provider "$launch_provider" --model "$launch_model" 2>/dev/null
+        true
+      )
+      files_warnings=$(
+        "$policy_checker" 2>/dev/null
+        true
+      )
+      [[ -n $files_warnings ]] && policy_warnings="${policy_warnings:+$policy_warnings
+}$files_warnings"
+    else
+      policy_warnings=$(
+        "$policy_checker" 2>/dev/null
+        true
+      )
+    fi
+  else
+    # No checker linked (a machine built before it existed): judge only the
+    # provider-wide rule, against the launch pair or settings.json's default.
+    fb_provider=$launch_provider
+    fb_model=$launch_model
+    if [[ $has_launch_flag -eq 0 && -r $HOME/.pi/agent/settings.json ]]; then
+      fb_provider=$(sed -n 's/.*"defaultProvider"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$HOME/.pi/agent/settings.json" | head -n 1)
+      fb_model=$(sed -n 's/.*"defaultModel"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$HOME/.pi/agent/settings.json" | head -n 1)
+    fi
+    # The dispatch pin is the one exact OpenRouter pair an install
+    # without the checker can still name; allow only that pair.
+    fb_dispatch_provider=''
+    fb_dispatch_model=''
+    if [[ -r $HOME/firstmate/config/crew-dispatch.json ]]; then
+      fb_dispatch_provider=$(sed -n 's/.*"provider"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$HOME/firstmate/config/crew-dispatch.json" | head -n 1)
+      fb_dispatch_model=$(sed -n 's/.*"model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$HOME/firstmate/config/crew-dispatch.json" | head -n 1)
+    fi
+    fb_model_base=${fb_model%:free}
+    fb_dispatch_model_base=${fb_dispatch_model%:free}
+    if [[ $fb_provider == openrouter && -n $fb_model && ! ($fb_provider == "$fb_dispatch_provider" && $fb_model_base == "$fb_dispatch_model_base") ]]; then
+      policy_warnings="model-policy: openrouter/$fb_model is not allowed: OpenRouter may only run the crew model named in the model policy"
+    elif [[ $fb_provider == openrouter && -z $fb_model && $has_launch_flag -eq 1 ]]; then
+      policy_warnings="model-policy: openrouter launched without an explicit model; OpenRouter may only run the crew model named in the model policy"
+    fi
+  fi
+  if [[ -n $policy_warnings ]]; then
+    notify_msg=''
+    policy_log="${ADE_MODEL_POLICY_LOG:-${XDG_STATE_HOME:-$HOME/.local/state}/agentic-dev-env/model-policy.log}"
+    mkdir -p "$(dirname "$policy_log")" 2>/dev/null || true
+    stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown-time)
+    while IFS= read -r warning_line; do
+      [[ -n $warning_line ]] || continue
+      printf 'pi: warning: %s\n' "$warning_line" >&2
+      printf '%s pid=%s source=pi-launch %s\n' "$stamp" "$$" "${warning_line#model-policy: }" >>"$policy_log" 2>/dev/null || true
+      notify_msg="${notify_msg:+$notify_msg; }$warning_line"
+    done <<<"$policy_warnings"
+    if [[ -n $notify_msg && $(uname -s 2>/dev/null) == Darwin && -z ${ADE_MODEL_POLICY_NOTIFY:-} ]]; then
+      osascript -e "display notification \"$notify_msg\" with title \"model policy warning\"" >/dev/null 2>&1 &
+    fi
+  fi
+fi
+
 if [[ -n $key && -z ${!key:-} ]] && command -v av >/dev/null 2>&1; then
   exec av inject "+$key" -- "${BASH_SOURCE[0]}" "$@"
 fi

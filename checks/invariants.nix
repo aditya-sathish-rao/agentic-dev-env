@@ -143,6 +143,11 @@ let
   proxyArgs = hosts.${guestHost}.config.services.crew-sandbox._proxyArgs;
   brokerArgs = hosts.${guestHost}.config.services.crew-sandbox._brokerArgs;
 
+  # The mini's services start through the Automic Vault Launcher Bundle shim
+  # (modules/darwin/crew-sandbox.nix); the primary runs the store binary.
+  miniPackage = mini.config.services.crew-sandbox.package;
+  primaryPackage = primary.config.services.crew-sandbox.package;
+
   # The broker's repository policy comes from personal.nix, never from the example
   # compiled into the binary: that example names `crew-broker`, a repository the
   # operator does not have, so a real project's token request is refused by a policy
@@ -731,6 +736,16 @@ in
   (row "crew-sandbox-model-wiring" "broker-repos-shaped" {
     ok = !brokerConfigured || builtins.all brokerRepoShaped brokerRepos;
     msg = "githubApp.repos has an entry that is not owner/name: ${builtins.toJSON brokerRepos}";
+  })
+  (row "crew-sandbox-vault-launcher" "mini-uses-vault-launcher" {
+    ok = miniPackage.name == "crew-sandbox-vault-launcher";
+    msg = "the mini's crew-sandbox package is ${miniPackage.name}, expected the crew-sandbox-vault-launcher shim that execs /usr/local/bin/.crew-sandbox-wrapped; see modules/darwin/crew-sandbox.nix.";
+  })
+  (row "crew-sandbox-vault-launcher" "primary-uses-store-binary" {
+    ok =
+      primaryPackage.name != "crew-sandbox-vault-launcher"
+      && primaryPackage.drvPath != miniPackage.drvPath;
+    msg = "the primary's crew-sandbox package is ${primaryPackage.name}, expected the pinned store binary, not the mini's vault-launcher shim.";
   })
 
   # The declared egress allowlist. The file is `modules/darwin/egress-allow`; these

@@ -9,4 +9,7 @@ config.macos_window_background_blur = 90
 config.window_decorations = 'RESIZE'
 config.hide_tab_bar_if_only_one_tab = true
 
+local theme_rotator = wezterm.plugin.require('https://github.com/koh-sh/wezterm-theme-rotator')
+theme_rotator.apply_to_config(config)
+
 return config

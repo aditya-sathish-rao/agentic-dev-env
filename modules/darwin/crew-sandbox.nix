@@ -14,6 +14,7 @@
   pkgs,
   crew-sandbox,
   personal,
+  hostName,
   ...
 }:
 let
@@ -36,6 +37,26 @@ let
     path = ./egress-allow;
     name = "crew-sandbox-egress-allow";
   };
+  # On the mini the services start through the Automic Vault Launcher Bundle
+  # command instead of the Nix store binary, so the vault sees a Verified
+  # Launcher and a Direct Access Rule (Allow Launcher) can pre-authorize the
+  # two key reads. The upstream module only runs `${package}/bin/crew-sandbox`,
+  # so this shim - same bin path, the bundle command exec'd with the caller's
+  # arguments - leaves its flags and PATH untouched. The primary keeps the
+  # store binary. The bundle snapshots the binary it was built from, so a
+  # crew-sandbox pin bump changes the store path and needs the Launcher Bundle
+  # recreated and the Allow Launcher rule re-checked; see
+  # docs/guides/mini-bringup.md.
+  vaultLauncherPackage = pkgs.runCommand "crew-sandbox-vault-launcher" { } ''
+    mkdir -p $out/bin
+    cat > $out/bin/crew-sandbox <<'EOS'
+    #!/bin/sh
+    exec /usr/local/bin/.crew-sandbox-wrapped "$@"
+    EOS
+    chmod +x $out/bin/crew-sandbox
+  '';
+  selectedPackage =
+    if hostName == "mini" then vaultLauncherPackage else crew-sandbox.packages.aarch64-darwin.default;
 in
 {
   # The services are needed by the `vm` target: the guest reaches the gateway
@@ -43,7 +64,7 @@ in
   # crew runs.
   services.crew-sandbox = lib.mkIf (config.crew.targets != [ ]) {
     enable = true;
-    package = crew-sandbox.packages.aarch64-darwin.default;
+    package = selectedPackage;
     # The upstream the host proxy forwards model traffic to, and the vault secret
     # holding that upstream's API key. Both follow the crew model
     # (personal.crewModel): the gateway exists for guest crewmates, while the

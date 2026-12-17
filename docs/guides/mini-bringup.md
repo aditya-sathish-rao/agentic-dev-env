@@ -19,6 +19,14 @@ machine that does not exist yet is [adding a machine](add-a-machine.md).
 - **Both crew targets.** `crew.targets = [ "host" "vm" ]`: the host crew runs in the operator's
   account, and the Lima guest supplies the boundary for work placed in it. The primary Mac runs
   `[ "host" ]` only. See [crew-targets.nix](../../modules/darwin/crew-targets.nix).
+- **Services through the Automic Vault Launcher Bundle.** On the mini only, the crew-sandbox
+  proxy and broker start through the bundle command `/usr/local/bin/.crew-sandbox-wrapped`
+  instead of the Nix store binary, so the vault sees a Verified Launcher and a Direct Access
+  Rule (Allow Launcher) can pre-authorize the two key reads (`OPENROUTER_API_KEY` and
+  `GITHUB_APP_PRIVATE_KEY`). The primary keeps its current wiring. Because the bundle snapshots
+  the binary it was built from, a crew-sandbox pin bump changes the Nix store path and needs
+  the Launcher Bundle recreated and the Allow Launcher rule re-checked. See
+  [crew-sandbox.nix](../../modules/darwin/crew-sandbox.nix).
 - **Two ways in, both declared.** Key-only SSH, from the headless layer, and Screen Sharing,
   switched on by hand as the recovery path. Screen Sharing authenticates with the operator
   account's password, so key-only SSH is not the machine's only way in. Both doors are declared in

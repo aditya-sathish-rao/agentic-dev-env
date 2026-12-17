@@ -20,7 +20,7 @@
       # Pinned to a commit rather than v0.1.0: the only tag predates `attach`, which
       # the `vm` target needs, and every change since. Move this to a tag once one
       # carries the current main.
-      url = "github:aditya-sathish-rao/crew-sandbox/c288c84aab8695e95dbebd4bc376a38f7eda08c0";
+      url = "github:aditya-sathish-rao/crew-sandbox/f4ff2708f552dc006c65f5f05a807120a6c356b9";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";

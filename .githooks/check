@@ -150,6 +150,12 @@ hash_files "$after"
 formatted=0
 if ! cmp -s "$before" "$after"; then
   formatted=1
+  if [[ $mode == all && ${GITHUB_ACTIONS:-} == true ]]; then
+    # Show the formatter patch on the clean CI checkout.
+    git diff --no-ext-diff --no-color --
+    echo "check: apply the formatter changes above before running the build." >&2
+    exit 1
+  fi
 fi
 
 status=0

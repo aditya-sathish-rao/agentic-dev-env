@@ -16,7 +16,7 @@ fi
 handoff=$(mktemp -d "${TMPDIR:-/tmp}/pilot.XXXXXXXX")
 trap 'rm -rf -- "$handoff"' EXIT
 args=()
-if (( $# )); then
+if [[ $# -gt 0 ]]; then
   args+=("Request: $*")
 fi
 ADE_PILOT_DIR="$handoff" pi --extension "$ADE_PILOT_EXTENSION" --thinking low -- "${args[@]}"

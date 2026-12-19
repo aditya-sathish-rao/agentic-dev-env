@@ -231,6 +231,7 @@ if [[ "$mode" == all ]]; then
   # the pi extension all judge against the generated policy, so prove each
   # surface warns on the stale shapes and stays silent when compliant.
   "$root/tests/model-policy.test.sh"
+  node --test "$root/tests/pilot.test.mjs"
 
   # The rebuild's last refusals stand between a checkout and root-owned
   # activation, so prove each rule here, before any configuration is evaluated.
@@ -281,6 +282,9 @@ if [[ "$mode" == all ]]; then
     if [[ "$system" != *-darwin ]]; then
       export AGENTIC_DEV_ENV_HOST_PLATFORM=aarch64-darwin
     fi
+    # Exercise the opt-in packages even in CI where personal.nix is absent.
+    AGENTIC_DEV_ENV_PERSONAL="$root/tests/pilot-config.nix" \
+      "${flake[@]}" eval --impure --raw '.#homeConfigurations."agent@aarch64-linux".activationPackage.drvPath' >/dev/null
     # Every machine's configuration is evaluated, not just this one: a host file
     # that stops evaluating should fail here rather than on the machine it names.
     for host in primary mini; do

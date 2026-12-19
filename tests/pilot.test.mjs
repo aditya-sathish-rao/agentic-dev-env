@@ -76,3 +76,26 @@ test("Pi usage excludes cached tokens from input, count them once", async (t) =>
   await p["pilot-stats"]();
   assert.match(p.notice, /0 assistant messages/);
 });
+
+test("explicit parallel uses no router inference and direct mode never starts a fleet", async (t) => {
+  const p = await harness(t);
+  await p.direct("explain this");
+  assert.match(p.before_agent_start({systemPrompt:"base"}).systemPrompt, /Never delegate/);
+  assert.equal(p.prompt, "explain this");
+  assert.equal(p.stopped, false);
+  await p.parallel("docs and independent tests");
+  assert.equal(p.prompt, "explain this");
+  assert.match(readFileSync(p.brief, "utf8"), /Split only independent/);
+});
+
+test("several inference turns aggregate by tokens, not by percentage", async (t) => {
+  const p = await harness(t, "metrics");
+  p.agent_start();
+  for (const [input, cacheRead] of [[10, 0], [0, 90]]) {
+    p.message_end({message:{role:"assistant",usage:{input,cacheRead,cacheWrite:0,output:2}}});
+  }
+  p.agent_end();
+  await p["pilot-stats"]();
+  assert.match(p.notice, /100 input, 90 cached \(90.0%\), 4 output/);
+  assert.match(p.notice, /first tool: none/);
+});

@@ -597,6 +597,11 @@ in
       hostDispatchProfile.provider or null
     )
   ))
+  (row "firstmate-crew-model-split" "host-dispatch-effort" (
+    expectEq "the host's crew-dispatch effort" (
+      if primaryPersonal.pilot.enable or false then primaryPersonal.crewModel.thinkingLevel else null
+    ) (hostDispatchProfile.effort or null)
+  ))
   (row "firstmate-crew-model-split" "host-dispatch-model" (
     expectEq "the host's crew-dispatch model" primaryPersonal.crewModel.name (
       hostDispatchProfile.model or null
@@ -638,6 +643,11 @@ in
       guestDispatchProfile.provider or null
     )
   ))
+  (row "firstmate-crew-model-split" "guest-dispatch-effort" (
+    expectEq "the guest's crew-dispatch effort" (
+      if guestPersonal.pilot.enable or false then guestPersonal.crewModel.thinkingLevel else null
+    ) (guestDispatchProfile.effort or null)
+  ))
   (row "firstmate-crew-model-split" "guest-dispatch-model" (
     expectEq "the guest's crew-dispatch model" guestPersonal.crewModel.name (
       guestDispatchProfile.model or null
@@ -649,9 +659,12 @@ in
       (guestFileText "firstmate/config/supervision-branch-model")
   ))
   (row "firstmate-crew-model-split" "guest-supervision-effort" (
-    expectEq "the guest's supervision-branch-effort" guestPersonal.crewModel.thinkingLevel (
-      guestFileText "firstmate/config/supervision-branch-effort"
-    )
+    expectEq "the guest's supervision-branch-effort" (
+      if guestPersonal.pilot.enable or false then
+        guestPersonal.firstmateModel.supervision.thinkingLevel
+      else
+        guestPersonal.crewModel.thinkingLevel
+    ) (guestFileText "firstmate/config/supervision-branch-effort")
   ))
   (row "model-policy" "host-policy-firstmate" (
     expectEq "the host policy's firstmate pair"

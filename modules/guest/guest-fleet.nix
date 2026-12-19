@@ -27,6 +27,8 @@
   ...
 }:
 let
+  pilotEnabled = personal.pilot.enable or false;
+
   # The same pin rebuild.sh reads. A single file, so the two cannot disagree.
   expectedCommit = lib.removeSuffix "\n" (builtins.readFile ../../home/firstmate/expected-commit);
 
@@ -58,21 +60,25 @@ in
   # host gateway, and the crew provider is the only provider the guest's pi
   # configures. A supervision pin naming the first mate's provider would point
   # the guest's supervision branch at a provider it has no route to.
+  imports = [
+    (import ../pilot.nix { enabled = pilotEnabled; })
+  ];
+
   home = {
     file = {
       "firstmate/config/crew-dispatch.json".text = builtins.toJSON {
         shared_quota = true;
         default = [
-          {
-            harness = "pi";
-            provider = personal.crewModel.provider;
-            model = personal.crewModel.name;
-          }
+          (import ../../lib/crew-profile.nix { inherit lib personal; })
         ];
       };
       "firstmate/config/supervision-branch-model".text =
         "${personal.crewModel.provider}/${personal.crewModel.name}";
-      "firstmate/config/supervision-branch-effort".text = personal.crewModel.thinkingLevel;
+      "firstmate/config/supervision-branch-effort".text =
+        if pilotEnabled then
+          personal.firstmateModel.supervision.thinkingLevel
+        else
+          personal.crewModel.thinkingLevel;
       # The upstream URL as configuration only: the guest clone carries no remote,
       # so /updatefirstmate has nothing to fetch from.
       "firstmate/config/firstmate-upstream-url".text = personal.firstmate.upstream;

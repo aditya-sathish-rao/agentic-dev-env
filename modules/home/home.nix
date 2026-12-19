@@ -12,6 +12,8 @@
 }:
 
 let
+  pilotEnabled = personal.pilot.enable or false;
+
   # rebuild.sh links the clone here, so the repo can be cloned anywhere.
   agenticDevEnv = "${config.home.homeDirectory}/.agentic-dev-env";
 
@@ -44,11 +46,7 @@ let
     "firstmate/config/crew-dispatch.json" = {
       shared_quota = true;
       default = [
-        {
-          harness = "pi";
-          provider = personal.crewModel.provider;
-          model = personal.crewModel.name;
-        }
+        (import ../../lib/crew-profile.nix { inherit lib personal; })
       ];
     };
   };
@@ -227,6 +225,10 @@ assert lib.assertMsg (missingSources == [ ])
 assert lib.assertMsg (duplicateSkillNames == [ ])
   "home.nix: these skills are defined in more than one skill directory: ${lib.concatStringsSep ", " duplicateSkillNames}";
 {
+  imports = [
+    (import ../pilot.nix { enabled = runsHost && pilotEnabled; })
+  ];
+
   home = {
     inherit (identity) username homeDirectory;
     stateVersion = "24.11";
